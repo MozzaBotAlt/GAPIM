@@ -19,7 +19,8 @@ import helmet from "helmet";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
-import { initializeDatabase, saveIncomingRequest } from "./database.js";
+import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
+import { createQrAGRouter } from "./qrag/index.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -124,6 +125,7 @@ app.get("/", (req, res) => {
 });
 
 // Use API router
+app.use("/api/artworks", createQrAGRouter({ pool: getPool() }));
 app.use("/api", apiRouter);
 registerInfositemrsmRoutes(app);
 

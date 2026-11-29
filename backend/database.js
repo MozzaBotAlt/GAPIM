@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { Pool } from "pg";
 
+const qragSchemaFile = fileURLToPath(new URL("./qrag/schema.sql", import.meta.url));
 const hostedSecretsFile = "/etc/secrets/.env";
 const standardSecretsFile = fileURLToPath(new URL("./.env", import.meta.url));
 const localSecretsFile = fileURLToPath(new URL("./process.env", import.meta.url));
@@ -221,6 +222,8 @@ export async function initializeDatabase() {
       getJsonColumnValue(initialInfositeSettings, "settings"),
     ]
   );
+
+  await db.query(readFileSync(qragSchemaFile, "utf8"));
 
   return true;
 }
