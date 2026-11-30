@@ -21,7 +21,6 @@ import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import app from "./file.js";
 
 //Constants
 const require = createRequire(import.meta.url);
