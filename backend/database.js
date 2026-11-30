@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { Pool } from "pg";
 
-const qragSchemaFile = fileURLToPath(new URL("./qrag/schema.sql", import.meta.url));
 const hostedSecretsFile = "/etc/secrets/.env";
 const standardSecretsFile = fileURLToPath(new URL("./.env", import.meta.url));
 const localSecretsFile = fileURLToPath(new URL("./process.env", import.meta.url));
@@ -33,11 +32,7 @@ dotenv.config({
 
 let pool = null;
 
-function getPool() {
-  if (pool) {
-    return pool;
-  }
-
+function createConfiguredPool(maxConnections = 5) {
   const connectionString =
     process.env.DATABASE_URL ||
     process.env.NEON_DATABASE_URL ||
@@ -64,7 +59,7 @@ function getPool() {
         ? { rejectUnauthorized: true }
         : false;
 
-    pool = new Pool({
+    return new Pool({
       ...(connectionString
         ? { connectionString }
         : {
@@ -75,14 +70,23 @@ function getPool() {
             port: Number(process.env.PGPORT || 5432),
           }),
       ssl: sslConfig,
-      max: 5,
+      max: maxConnections,
     });
   } catch (error) {
     console.warn("Database connection unavailable:", error.message);
-    pool = null;
+    return null;
   }
+}
 
+function getPool() {
+  if (!pool) {
+    pool = createConfiguredPool();
+  }
   return pool;
+}
+
+export function createDedicatedPool(maxConnections = 3) {
+  return createConfiguredPool(maxConnections);
 }
 
 function sanitizeJson(value) {
@@ -222,8 +226,6 @@ export async function initializeDatabase() {
       getJsonColumnValue(initialInfositeSettings, "settings"),
     ]
   );
-
-  await db.query(readFileSync(qragSchemaFile, "utf8"));
 
   return true;
 }

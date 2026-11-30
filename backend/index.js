@@ -19,8 +19,8 @@ import helmet from "helmet";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
-import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
-import { createQrAGRouter } from "./qrag/index.js";
+import { initializeDatabase, saveIncomingRequest } from "./database.js";
+import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -105,7 +105,9 @@ app.use((req, res, next) => {
 });
 
 app.use((req, res, next) => {
-  if (req.method === "PUT") {
+  const isQrAGRequest =
+    req.path === "/api/artworks" || req.path.startsWith("/api/artworks/");
+  if (req.method === "PUT" && !isQrAGRequest) {
     void saveIncomingRequest(req).catch((error) => {
       console.warn("Could not persist PUT request payload:", error.message);
     });
@@ -125,7 +127,7 @@ app.get("/", (req, res) => {
 });
 
 // Use API router
-app.use("/api/artworks", createQrAGRouter({ pool: getPool() }));
+app.use("/api/artworks", createQrAGRouter());
 app.use("/api", apiRouter);
 registerInfositemrsmRoutes(app);
 
@@ -175,6 +177,8 @@ if (!databaseReady) {
   throw new Error("Database initialization did not complete; refusing to start.");
 }
 console.info("Database tables are ready.");
+await initializeQrAGDatabase();
+console.info("QRAG database tables are ready.");
 
 app.listen(PORT, '0.0.0.0', () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);

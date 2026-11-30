@@ -1,5 +1,8 @@
 import { v2 as cloudinary } from 'cloudinary'
 import { createArtworkRouter } from './artworks-router.js'
+import { getQrAGPool, initializeQrAGDatabase } from './database.js'
+
+export { initializeQrAGDatabase }
 
 function createCloudinaryClient() {
   if (process.env.CLOUDINARY_URL) {
@@ -22,6 +25,6 @@ function createCloudinaryClient() {
   return cloudinary
 }
 
-export function createQrAGRouter({ pool }) {
+export function createQrAGRouter({ pool = getQrAGPool() } = {}) {
   return createArtworkRouter({ pool, cloudinary: createCloudinaryClient() })
 }
