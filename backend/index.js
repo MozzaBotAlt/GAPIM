@@ -21,7 +21,7 @@ import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import apps from "./file.js";
+import app from "./file.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -50,6 +50,20 @@ app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
 app.use(express.json()); //Parse JSON bodies
 app.use(express.urlencoded({ extended: false }));
+
+//version check
+const DEPLOYMENT_ID = process.env.VERCEL_DEPLOYMENT_ID || "v1";
+
+app.get("/api/version", function (req, res) {
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate, proxy-revalidate",
+  );
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.setHeader("Surrogate-Control", "no-store");
+  res.status(200).json({ version: DEPLOYMENT_ID });
+});
 
 //CORS settings
 /*app.use(
