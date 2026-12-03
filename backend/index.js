@@ -21,6 +21,7 @@ import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
+import { createCorsOptions } from "./cors.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -64,51 +65,10 @@ app.get("/api/version", function (req, res) {
   res.status(200).json({ version: DEPLOYMENT_ID });
 });
 
-//CORS settings
-/*app.use(
-  cors({
-    origin: publicSiteOrigins.length
-      ? publicSiteOrigins
-      : process.env.NODE_ENV === "production"
-        ? true
-        : "*",
-  })
-);
-*/
-//cors v2
-/*const corsOptions = {
-  origin: (origin, callback) => {
-    // 1. Allow requests with no origin (like Postman, curl, or mobile apps)
-    if (!origin) return callback(null, true);
-
-    // 2. Check against your allowlist if defined
-    /*if (publicSiteOrigins.length > 0) {
-      if (publicSiteOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Not allowed by CORS"));
-    }
-
-    // 3. In development, reflect the exact requesting origin instead of '*'
-    if (process.env.NODE_ENV !== "production") {
-      return callback(null, true);
-    }
-
-    // 4. Block everything in production if publicSiteOrigins is empty
-    return callback(null, false);
-  },
-  credentials: true, // Step 1: Allows cookies & Authorization headers
-  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"], // Step 2: Explicit preflight methods
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"], // Step 2: Explicit preflight headers
-  optionsSuccessStatus: 204, // Step 2: Clean preflight status for all browsers
-};*/
-
-//cors v3
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  headers: '*',
-}));
+app.use(cors(createCorsOptions({
+  allowedOrigins: publicSiteOrigins,
+  isProduction: process.env.NODE_ENV === "production",
+})));
 
 //Request Handlers
 //app.use(paywall);

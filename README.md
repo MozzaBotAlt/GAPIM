@@ -31,6 +31,18 @@ URL to API is as listed below:
 ### Hmm
 Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. Set `PUBLIC_SITE_URL` to the exact browser frontend origin (scheme and hostname, without a path); multiple origins can be comma-separated. Production requests from other origins are blocked. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
+### QRAG artwork API
+The QRAG artwork API is mounted at `/api/artworks`:
+
+- `GET /api/artworks` - List up to 200 artworks, newest first.
+- `GET /api/artworks?id=<id>` or `GET /api/artworks?barcode_id=<id>` - Fetch an artwork by its barcode UUID or legacy `qr_id`. The `ARTWORK:` barcode prefix is optional. Returns `404` when no artwork matches.
+- `POST /api/artworks` - Create an artwork using `multipart/form-data` fields `title` (required), `description` (optional), and `image` (required file). Returns `201` and the saved artwork.
+- `PUT /api/artworks?id=<id>` - Update at least one of `title`, `description`, or `image` using `multipart/form-data`. Returns the saved artwork.
+
+Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `image_url`, and `created_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 12 MB (JPEG, PNG, or WebP). PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. The database schema is initialized during backend startup.
+
+For browser clients, set `PUBLIC_SITE_URL` to the frontend origin, such as `https://example.com` (not a page URL). Comma-separate multiple allowed origins. In production, browser origins are denied unless explicitly listed; in development, browser origins are allowed when no list is configured. Requests without an `Origin` header are still accepted for server-side clients.
+
 ### JSON settings storage
 - `GET /infositemrsm` - Pull the saved settings JSON document
 - `POST /infositemrsm` - Push a new settings JSON document
