@@ -19,9 +19,10 @@ import helmet from "helmet";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
-import { initializeDatabase, saveIncomingRequest } from "./database.js";
+import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { createCorsOptions } from "./cors.js";
+import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -30,7 +31,9 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 const baseurl = process.env.APP_URL;
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1);
-const publicSiteOrigins = (process.env.PUBLIC_SITE_URL || "")
+const publicSiteOrigins = [process.env.PUBLIC_SITE_URL, process.env.ALLOWED_ORIGINS]
+  .filter(Boolean)
+  .join(",")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -100,8 +103,19 @@ app.get("/", (req, res) => {
   console.log(`Root endpoint accessed from IP: ${req.ip}`);
 });
 
+app.get("/health", async (_req, res) => {
+  try {
+    await getPool().query("SELECT 1");
+    res.status(200).json({ status: "ok" });
+  } catch (error) {
+    console.error("Health check could not reach PostgreSQL", error);
+    res.status(503).json({ status: "error", error: "Database unavailable." });
+  }
+});
+
 // Use API router
 app.use("/api/artworks", createQrAGRouter());
+app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api", apiRouter);
 registerInfositemrsmRoutes(app);
 

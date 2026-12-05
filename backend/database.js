@@ -7,6 +7,9 @@ const hostedSecretsFile = "/etc/secrets/.env";
 const standardSecretsFile = fileURLToPath(new URL("./.env", import.meta.url));
 const localSecretsFile = fileURLToPath(new URL("./process.env", import.meta.url));
 const infositeSettingsFile = fileURLToPath(new URL("./backendfeed.txt", import.meta.url));
+const gradeThresholdsMigrationFile = fileURLToPath(
+  new URL("./MyPNGCalculator/migrations/001_create_grade_thresholds.sql", import.meta.url),
+);
 const defaultInfositeSettings = {
   slides: [],
   announcements: [],
@@ -186,6 +189,8 @@ export async function initializeDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
   `);
+
+  await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS json_documents (

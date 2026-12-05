@@ -1,16 +1,26 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import express from 'express'
 import multer from 'multer'
 
-const MAX_FILE_SIZE = 12 * 1024 * 1024
+const MAX_FILE_SIZE = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024)
+if (!Number.isSafeInteger(MAX_FILE_SIZE) || MAX_FILE_SIZE < 1) {
+  throw new Error('MAX_UPLOAD_BYTES must be a positive integer.')
+}
 const MAX_TITLE_LENGTH = 160
 const MAX_DESCRIPTION_LENGTH = 5000
 const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, image_url, created_at'
+const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, artist, year, medium, image_url, image_public_id, accent, created_at, updated_at'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE, files: 1 },
+  fileFilter: (_request, file, callback) => {
+    if (!allowedImageTypes.has(file.mimetype)) {
+      callback(new Error('Choose a JPEG, PNG, or WebP image.'))
+      return
+    }
+    callback(null, true)
+  },
 })
 
 async function findArtworkById(queryable, artworkId, fields, lock = false) {
@@ -37,9 +47,9 @@ function uploadToCloudinary(cloudinary, buffer) {
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
-        folder: process.env.CLOUDINARY_FOLDER || 'student-artwork',
+        folder: process.env.CLOUDINARY_FOLDER || 'qrag/artworks',
         resource_type: 'image',
-        transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+        transformation: [{ width: 1800, height: 1800, crop: 'limit' }],
       },
       (error, result) => {
         if (error) reject(error)
@@ -60,21 +70,32 @@ async function removeHostedImage(cloudinary, publicId) {
   }
 }
 
-function validateImage(file) {
-  if (!file) return null
-  return allowedImageTypes.has(file.mimetype)
-    ? null
-    : 'Image must be a JPEG, PNG, or WebP file.'
-}
-
 function normalizeArtworkId(value) {
   if (typeof value !== 'string') return ''
   return value.trim().replace(/^ARTWORK:/i, '').trim()
 }
 
-function createArtworkRouter({ pool, cloudinary }) {
+function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADMIN_API_TOKEN }) {
   if (!pool) throw new Error('Artwork router requires a Postgres pool.')
   const router = express.Router()
+
+  function requireAdmin(request, response, next) {
+    if (!adminApiToken || Buffer.byteLength(adminApiToken) < 32) {
+      return response.status(503).json({ error: 'admin_auth_not_configured' })
+    }
+
+    const provided = request.get('x-admin-token') || ''
+    const providedBytes = Buffer.from(provided)
+    const expectedBytes = Buffer.from(adminApiToken)
+    if (
+      providedBytes.length !== expectedBytes.length
+      || !timingSafeEqual(providedBytes, expectedBytes)
+    ) {
+      return response.status(401).json({ error: 'Admin authorization is required.' })
+    }
+
+    return next()
+  }
 
   router.get('/', async (request, response) => {
     const rawId = request.query.barcode_id ?? request.query.id
@@ -119,9 +140,6 @@ function createArtworkRouter({ pool, cloudinary }) {
       return response.status(400).json({ error: 'Description must be 5000 characters or fewer.' })
     }
     if (!file) return response.status(400).json({ error: 'An artwork image is required.' })
-    const imageError = validateImage(file)
-    if (imageError) return response.status(400).json({ error: imageError })
-
     let hostedImage
     try {
       hostedImage = await uploadToCloudinary(cloudinary, file.buffer)
@@ -139,11 +157,7 @@ function createArtworkRouter({ pool, cloudinary }) {
     }
   })
 
-  router.put('/', upload.single('image'), async (request, response) => {
-    if (!cloudinary) {
-      return response.status(503).json({ error: 'Artwork image hosting is not configured.' })
-    }
-
+  router.put('/', requireAdmin, upload.single('image'), async (request, response) => {
     const rawId = request.query.barcode_id ?? request.query.id
     const artworkId = normalizeArtworkId(rawId)
     const body = request.body || {}
@@ -161,9 +175,9 @@ function createArtworkRouter({ pool, cloudinary }) {
     if (hasDescription && (typeof body.description !== 'string' || body.description.trim().length > MAX_DESCRIPTION_LENGTH)) {
       return response.status(400).json({ error: 'Description must be text and 5000 characters or fewer.' })
     }
-    const imageError = validateImage(file)
-    if (imageError) return response.status(400).json({ error: imageError })
-
+    if (file && !cloudinary) {
+      return response.status(503).json({ error: 'Artwork image hosting is not configured.' })
+    }
     let hostedImage
     let client
     let inTransaction = false
@@ -229,8 +243,11 @@ function createArtworkRouter({ pool, cloudinary }) {
     if (error instanceof multer.MulterError) {
       const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
       return response.status(status).json({
-        error: error.code === 'LIMIT_FILE_SIZE' ? 'Image must be 12 MB or smaller.' : 'Invalid image upload.',
+        error: error.code === 'LIMIT_FILE_SIZE' ? 'Image exceeds the upload size limit.' : error.message,
       })
+    }
+    if (error instanceof Error && error.message.startsWith('Choose a JPEG')) {
+      return response.status(400).json({ error: error.message })
     }
     console.error('Artwork route failed', error)
     return response.status(500).json({ error: 'Artwork request failed.' })

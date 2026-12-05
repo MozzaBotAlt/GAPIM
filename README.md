@@ -37,11 +37,19 @@ The QRAG artwork API is mounted at `/api/artworks`:
 - `GET /api/artworks` - List up to 200 artworks, newest first.
 - `GET /api/artworks?id=<id>` or `GET /api/artworks?barcode_id=<id>` - Fetch an artwork by its barcode UUID or legacy `qr_id`. The `ARTWORK:` barcode prefix is optional. Returns `404` when no artwork matches.
 - `POST /api/artworks` - Create an artwork using `multipart/form-data` fields `title` (required), `description` (optional), and `image` (required file). Returns `201` and the saved artwork.
-- `PUT /api/artworks?id=<id>` - Update at least one of `title`, `description`, or `image` using `multipart/form-data`. Returns the saved artwork.
+- `PUT /api/artworks?id=<id>` - Update at least one of `title`, `description`, or `image` using `multipart/form-data`. Requires the `x-admin-token` header.
 
-Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `image_url`, and `created_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 12 MB (JPEG, PNG, or WebP). PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. The database schema is initialized during backend startup.
+Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `artist`, `year`, `medium`, `image_url`, `image_public_id`, `accent`, `created_at`, and `updated_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 10 MB by default (JPEG, PNG, or WebP); `MAX_UPLOAD_BYTES` can change the upload limit. PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. Configure a random `ADMIN_API_TOKEN` of at least 32 bytes for update access. The database schema is initialized during backend startup and upgrades existing artwork tables without removing legacy IDs.
 
-For browser clients, set `PUBLIC_SITE_URL` to the frontend origin, such as `https://example.com` (not a page URL). Comma-separate multiple allowed origins. In production, browser origins are denied unless explicitly listed; in development, browser origins are allowed when no list is configured. Requests without an `Origin` header are still accepted for server-side clients.
+### MyPNG calculator API
+- `GET /api/grade-thresholds` - Return saved grade thresholds and their `updatedAt` time.
+- `PUT /api/grade-thresholds` - Save `{ "grades": [...] }`; requires `Authorization: Bearer <ADMIN_API_KEY>`.
+
+The grade list must contain, in order, `A+`, `A`, `A-`, `B+`, `B`, `C+`, `C`, `D`, `E`, and `G`; mark thresholds must descend to 0, and points must be between 0 and 20. The server creates and seeds the `grade_thresholds` table during startup using the provisional values from `backend/MyPNGCalculator/migrations/001_create_grade_thresholds.sql`. Confirm official mark bands and points before operational use. The student calculator uses the stored points to calculate PNG as `SUM(point × creditHours) / SUM(creditHours)`.
+
+Set `ADMIN_API_KEY` for calculator updates. For QRAG updates, set a separate `ADMIN_API_TOKEN` (at least 32 bytes); do not expose either credential to browser code.
+
+The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. For browser clients, set `PUBLIC_SITE_URL` and/or `ALLOWED_ORIGINS` to comma-separated frontend origins such as `https://example.com` (scheme and hostname, without a path). In production, browser origins are denied unless explicitly listed; in development, browser origins are allowed when no list is configured. Requests without an `Origin` header are accepted for server-side clients.
 
 ### JSON settings storage
 - `GET /infositemrsm` - Pull the saved settings JSON document
