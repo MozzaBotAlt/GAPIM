@@ -1,7 +1,0 @@
-https://lvm-psi.vercel.app
-https://infositemrsm.vercel.app
-https://qrag.vercel.app
-https://mozzabot.vercel.app
-https://my-png-calc.vercel.app
-https://afcs-eaz.vercel.app
-https://mosqueinfosite.vercel.app

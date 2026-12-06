@@ -29,7 +29,7 @@ URL to API is as listed below:
 - `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
 
 ### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. Browser origins must be listed in `backend/allowedlist.txt`, one exact origin (scheme and hostname, no path) per line. Requests from other origins receive HTTP 403. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
+Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The backend allows cross-origin requests from any site. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
@@ -49,7 +49,7 @@ The grade list must contain, in order, `A+`, `A`, `A-`, `B+`, `B`, `C+`, `C`, `D
 
 Set `ADMIN_API_KEY` for calculator updates. For QRAG updates, set a separate `ADMIN_API_TOKEN` (at least 32 bytes); do not expose either credential to browser code.
 
-The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. Browser origins must be listed in `backend/allowedlist.txt`, one exact origin per line. Requests with any other `Origin` are denied with HTTP 403. Requests without an `Origin` header are accepted for server-side clients; this is not authentication, so protect sensitive endpoints with their normal credentials.
+The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. CORS allows requests from any browser origin. CORS is not authentication, so protect sensitive endpoints with their normal credentials.
 
 ### JSON settings storage
 - `GET /infositemrsm` - Pull the saved settings JSON document

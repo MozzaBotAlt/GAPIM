@@ -21,7 +21,7 @@ import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import { createCorsOptions, isOriginAllowed, readAllowedOrigins } from "./cors.js";
+import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 
 //Constants
@@ -31,8 +31,6 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 const baseurl = process.env.APP_URL;
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1);
-const allowedOrigins = readAllowedOrigins();
-
 const limiter = rateLimit({
   windowMs: 60 * 1000, // 1 minutes
   max: 100, // limit each IP to 100 requests per windowMs
@@ -45,14 +43,8 @@ const limiter = rateLimit({
 app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
 app.disable("x-powered-by"); //Disabling fingerprinting
 
-//Restrict browser-originated requests to the configured frontend allowlist.
-app.use((req, res, next) => {
-  if (!isOriginAllowed(req.get("Origin"), allowedOrigins)) {
-    return res.status(403).json({ error: "Origin is not allowed" });
-  }
-  next();
-});
-app.use(cors(createCorsOptions(allowedOrigins)));
+//Allow cross-origin requests from any site.
+app.use(cors(createCorsOptions()));
 
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
