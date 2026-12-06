@@ -21,7 +21,7 @@ import apiRouter from "./routes/api.js";
 import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import { createCorsOptions } from "./cors.js";
+import { createCorsOptions, isOriginAllowed, readAllowedOrigins } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 
 //Constants
@@ -31,12 +31,7 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 const baseurl = process.env.APP_URL;
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1);
-const publicSiteOrigins = [process.env.PUBLIC_SITE_URL, process.env.ALLOWED_ORIGINS]
-  .filter(Boolean)
-  .join(",")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = readAllowedOrigins();
 
 const limiter = rateLimit({
   windowMs: 60 * 1000, // 1 minutes
@@ -49,6 +44,16 @@ const limiter = rateLimit({
 //App settings
 app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
 app.disable("x-powered-by"); //Disabling fingerprinting
+
+//Restrict browser-originated requests to the configured frontend allowlist.
+app.use((req, res, next) => {
+  if (!isOriginAllowed(req.get("Origin"), allowedOrigins)) {
+    return res.status(403).json({ error: "Origin is not allowed" });
+  }
+  next();
+});
+app.use(cors(createCorsOptions(allowedOrigins)));
+
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
 app.use(express.json()); //Parse JSON bodies
@@ -67,11 +72,6 @@ app.get("/api/version", function (req, res) {
   res.setHeader("Surrogate-Control", "no-store");
   res.status(200).json({ version: DEPLOYMENT_ID });
 });
-
-app.use(cors(createCorsOptions({
-  allowedOrigins: publicSiteOrigins,
-  isProduction: process.env.NODE_ENV === "production",
-})));
 
 //Request Handlers
 //app.use(paywall);

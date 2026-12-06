@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createCorsOptions } from "./cors.js";
+import { createCorsOptions, isOriginAllowed, readAllowedOrigins } from "./cors.js";
 
-function isOriginAllowed(options, origin) {
+function invokeCorsOrigin(options, origin) {
   return new Promise((resolve, reject) => {
     options.origin(origin, (error, allowed) => {
       if (error) reject(error);
@@ -11,27 +11,25 @@ function isOriginAllowed(options, origin) {
   });
 }
 
-test("CORS allows configured frontend origins and denies others", async () => {
-  const options = createCorsOptions({
-    allowedOrigins: ["https://frontend.example"],
-    isProduction: true,
-  });
+test("CORS allows only origins in the allowlist", async () => {
+  const allowedOrigins = ["https://frontend.example"];
+  const options = createCorsOptions(allowedOrigins);
 
-  assert.equal(await isOriginAllowed(options, "https://frontend.example"), true);
-  assert.equal(await isOriginAllowed(options, "https://other.example"), false);
+  assert.equal(await invokeCorsOrigin(options, "https://frontend.example"), true);
+  assert.equal(await invokeCorsOrigin(options, "https://other.example"), false);
+  assert.ok(options.allowedHeaders.includes("X-Admin-Token"));
 });
 
-test("CORS allows development origins and server-side requests without an origin", async () => {
-  const developmentOptions = createCorsOptions({
-    allowedOrigins: [],
-    isProduction: false,
-  });
-  const productionOptions = createCorsOptions({
-    allowedOrigins: [],
-    isProduction: true,
-  });
+test("CORS does not treat a wildcard as an allow-all entry", async () => {
+  const options = createCorsOptions(["*"]);
 
-  assert.equal(await isOriginAllowed(developmentOptions, "http://localhost:3000"), true);
-  assert.equal(await isOriginAllowed(productionOptions, "https://frontend.example"), false);
-  assert.equal(await isOriginAllowed(productionOptions, undefined), true);
+  assert.equal(await invokeCorsOrigin(options, "https://frontend.example"), false);
+});
+
+test("the checked-in allowlist contains the configured frontend", () => {
+  assert.deepEqual(readAllowedOrigins(), ["https://lvm-psi.vercel.app"]);
+});
+
+test("requests without an Origin header remain allowed", () => {
+  assert.equal(isOriginAllowed(undefined, ["https://frontend.example"]), true);
 });
