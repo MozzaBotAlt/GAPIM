@@ -1,0 +1,88 @@
+{
+  "mosqueName": "Masjid Al-Hidayah",
+  "mosqueSubtitle": "Pusat Komuniti Islam · Kedah",
+  "location": "Kedah, Malaysia",
+  "timeZone": "Asia/Kuala_Lumpur",
+  "prayerZone": "KDH06",
+  "useOfficialPrayerTimes": true,
+  "locale": "en-MY",
+  "hijriLocale": "en-MY-u-ca-islamic-umalqura",
+  "prayers": [
+    {
+      "name": "Subuh",
+      "time": "05:48",
+      "iqamah": "06:05"
+    },
+    {
+      "name": "Syuruk",
+      "time": "07:02",
+      "iqamah": "—"
+    },
+    {
+      "name": "Zohor",
+      "time": "13:08",
+      "iqamah": "13:25"
+    },
+    {
+      "name": "Asar",
+      "time": "16:29",
+      "iqamah": "16:45"
+    },
+    {
+      "name": "Maghrib",
+      "time": "19:12",
+      "iqamah": "19:17"
+    },
+    {
+      "name": "Isyak",
+      "time": "20:24",
+      "iqamah": "20:40"
+    }
+  ],
+  "imams": [
+    {
+      "prayer": "Subuh",
+      "imam": "Ustaz Ahmad Firdaus"
+    },
+    {
+      "prayer": "Zohor",
+      "imam": "Ustaz Muhammad Hakim"
+    },
+    {
+      "prayer": "Asar",
+      "imam": "Ustaz Abdul Rahman"
+    },
+    {
+      "prayer": "Maghrib",
+      "imam": "Ustaz Ahmad Firdaus"
+    },
+    {
+      "prayer": "Isyak",
+      "imam": "Ustaz Muhammad Hakim"
+    }
+  ],
+  "announcements": [
+    "Kuliah Maghrib malam ini bersama Ustaz Ahmad Firdaus",
+    "Sumbangan tabung Ramadan kini dibuka di pejabat masjid"
+  ],
+  "slides": [
+    {
+      "eyebrow": "MASJID AL-HIDAYAH · KEDAH",
+      "title": "A place to pause.\nA place to belong.",
+      "text": "May every step towards the masjid bring peace to your heart.",
+      "image": "/mosque-dusk.png"
+    },
+    {
+      "eyebrow": "ILMU & TARBIAH",
+      "title": "Grow in knowledge.\nGrow in faith.",
+      "text": "Kuliah Maghrib malam ini · Dewan solat utama · 8:00 malam",
+      "image": "/mosque-dusk.png"
+    },
+    {
+      "eyebrow": "JEMAAH DIUTAMAKAN",
+      "title": "The masjid is\nyour second home.",
+      "text": "Jaga kebersihan, rapatkan saf, dan berikan ruang kepada semua.",
+      "image": "/mosque-dusk.png"
+    }
+  ]
+}

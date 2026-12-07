@@ -23,6 +23,7 @@ import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js"
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
+import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -48,6 +49,7 @@ app.use(cors(createCorsOptions()));
 
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
+app.use("/api/site-config", express.json({ limit: "64kb", strict: true }));
 app.use(express.json()); //Parse JSON bodies
 app.use(express.urlencoded({ extended: false }));
 
@@ -108,6 +110,7 @@ app.get("/health", async (_req, res) => {
 // Use API router
 app.use("/api/artworks", createQrAGRouter());
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
+app.use("/api/site-config", createMosqueSiteConfigRouter());
 app.use("/api", apiRouter);
 registerInfositemrsmRoutes(app);
 

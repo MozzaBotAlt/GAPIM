@@ -51,6 +51,12 @@ Set `ADMIN_API_KEY` for calculator updates. For QRAG updates, set a separate `AD
 
 The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. CORS allows requests from any browser origin. CORS is not authentication, so protect sensitive endpoints with their normal credentials.
 
+### Mosque information site settings
+- `GET /api/site-config` — read mosque site settings; requires `Authorization: Bearer <MOSQUE_BACKEND_TOKEN>`.
+- `PUT /api/site-config` — replace mosque site settings; requires the same bearer token and a valid site-config JSON body.
+
+The integrated backend stores these settings in `backend/mosqueinfosite/site-config.json` by default. Set `MOSQUE_BACKEND_TOKEN` in the backend host environment, and optionally set `MOSQUE_CONFIG_FILE` to use another config-file path. Do not expose the token in public browser code.
+
 ### JSON settings storage
 - `GET /infositemrsm` - Pull the saved settings JSON document
 - `POST /infositemrsm` - Push a new settings JSON document
