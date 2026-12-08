@@ -25,6 +25,20 @@ import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 
+//Google
+// 1. Create and inject the async GTM script tag
+const gtmScript = document.createElement('script');
+gtmScript.async = true;
+gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-W876VJKQ';
+document.head.appendChild(gtmScript);
+
+// 2. Initialize dataLayer and gtag function
+window.dataLayer = window.dataLayer || [];
+function gtag() {
+  window.dataLayer.push(arguments);
+}
+gtag('js', new Date());
+
 //Constants
 const require = createRequire(import.meta.url);
 const paywall = require("./paywall/index.js");
