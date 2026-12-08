@@ -39,6 +39,29 @@ function gtag() {
 }
 gtag('js', new Date());
 
+//Firebase
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCkdTctm6toh8IjUKSrsjQy-DrogwY8A0c",
+  authDomain: "gapim2-9a3ba.firebaseapp.com",
+  projectId: "gapim2-9a3ba",
+  storageBucket: "gapim2-9a3ba.firebasestorage.app",
+  messagingSenderId: "800961151917",
+  appId: "1:800961151917:web:025fc56431547fc9175724",
+  measurementId: "G-KSCVMQP161"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+
 //Constants
 const require = createRequire(import.meta.url);
 const paywall = require("./paywall/index.js");
