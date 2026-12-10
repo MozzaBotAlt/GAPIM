@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js",
+    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js mw/router.test.js lvm/router.test.js",
     "test:qrag": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js",
     "experiment": "node ./experiment/exp_1.js"
   },

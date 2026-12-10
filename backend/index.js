@@ -24,12 +24,14 @@ import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
+import lvmRouter from "./lvm/router.js";
+import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
 //Google
 // 1. Create and inject the async GTM script tag
 // Example Node.js backend sending an event directly to GA4
-const MEASUREMENT_ID = 'G-XXXXXXXXXX'; // Your GA4 Measurement ID (not GTM-...)
-const API_SECRET = 'YOUR_GA4_API_SECRET';
+const MEASUREMENT_ID = "G-9GXC70KSWL"; // Your GA4 Measurement ID (not GTM-...)
+const API_SECRET = "A_AN6OCLQ-yxLWhiU25YwA";
 
 await fetch(
   `https://www.google-analytics.com/mp/collect?measurement_id=${MEASUREMENT_ID}&api_secret=${API_SECRET}`,
@@ -157,8 +159,15 @@ app.get("/health", async (_req, res) => {
 app.use("/api/artworks", createQrAGRouter());
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api/site-config", createMosqueSiteConfigRouter());
+app.use("/api", socialCors, socialPostsRouter);
+app.use(
+  "/uploads/social",
+  socialCors,
+  express.static(socialImageDirectory, { maxAge: "1y", immutable: true }),
+);
 app.use("/api", apiRouter);
 registerInfositemrsmRoutes(app);
+app.use("/lvm", lvmRouter);
 
 app.post("/github/webhooks/", express.json({ type: "application/json" }), (request, response) => {
   response.status(202).send("Accepted");

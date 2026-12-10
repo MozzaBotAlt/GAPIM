@@ -57,6 +57,18 @@ The integrated server exposes `GET /health`, which checks PostgreSQL connectivit
 
 The integrated backend stores these settings in `backend/mosqueinfosite/site-config.json` by default. Set `MOSQUE_BACKEND_TOKEN` in the backend host environment, and optionally set `MOSQUE_CONFIG_FILE` to use another config-file path. Do not expose the token in public browser code.
 
+### MW social posts
+- `GET /api/social-posts` — return the latest cached Instagram posts (or fallback cards).
+- `POST /api/admin/sync-social-posts` — refresh the cached posts; requires `Authorization: Bearer <SOCIAL_SYNC_TOKEN>`.
+- `/uploads/social/*` — serve cached post images.
+
+Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN`, and `SOCIAL_SYNC_TOKEN` in the backend environment. Set `SOCIAL_STORAGE_DIR` to persistent storage in production and `PUBLIC_API_ORIGIN` to this API's public origin so image URLs resolve correctly. `SOCIAL_FRONTEND_ORIGINS` is a comma-separated list of exact frontend origins allowed by the social routes. Keep all tokens server-side.
+
+### LVM frontend
+- `GET` or `HEAD /lvm` (and paths below `/lvm`) — redirect to the deployed LVM frontend.
+
+The redirect target defaults to `https://lvm-psi.vercel.app/`. Set `LVM_FRONTEND_URL` to change it; it must be an HTTPS URL without credentials, query, or fragment. The existing API root (`/`) remains the server status endpoint.
+
 ### JSON settings storage
 - `GET /infositemrsm` - Pull the saved settings JSON document
 - `POST /infositemrsm` - Push a new settings JSON document
