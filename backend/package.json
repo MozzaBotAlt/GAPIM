@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js mw/router.test.js lvm/router.test.js",
+    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js mw/router.test.js lvm/router.test.js firebase.test.js ga4.test.js",
     "test:qrag": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js",
     "experiment": "node ./experiment/exp_1.js"
   },
@@ -22,10 +22,16 @@
     "dotenv": "^16.3.1",
     "express": "^5.1.0",
     "express-rate-limit": "^8.1.0",
+    "firebase-admin": "^13.10.0",
     "helmet": "^8.1.0",
     "multer": "^2.5.0",
     "mysql2": "^3.3.2",
     "pg": "^8.4.5"
+  },
+  "overrides": {
+    "@firebase/database-types": "1.0.22",
+    "@firebase/util": "1.15.3",
+    "uuid": "11.1.1"
   },
   "devDependencies": {
     "@types/cors": "^2.8.5",

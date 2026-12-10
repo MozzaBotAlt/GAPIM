@@ -5,7 +5,9 @@
 ca.pem
 /backend/process.env
 /backend/secret.env
+/backend/firebase-service-account.json
 
 # Dependencies and local template feed storage
 /node_modules
+/backend/node_modules/
 backend/infositemrsm/template/backend/feed.json

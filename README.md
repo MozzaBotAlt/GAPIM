@@ -29,7 +29,7 @@ URL to API is as listed below:
 - `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
 
 ### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The backend allows cross-origin requests from any site. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
+Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The backend allows cross-origin requests from any site. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
@@ -50,6 +50,16 @@ The grade list must contain, in order, `A+`, `A`, `A-`, `B+`, `B`, `C+`, `C`, `D
 Set `ADMIN_API_KEY` for calculator updates. For QRAG updates, set a separate `ADMIN_API_TOKEN` (at least 32 bytes); do not expose either credential to browser code.
 
 The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. CORS allows requests from any browser origin. CORS is not authentication, so protect sensitive endpoints with their normal credentials.
+
+### Firebase and GA4
+- `POST /api/activity` — verify a Firebase ID token, record activity in Firestore, optionally send an FCM notification, and track the action in GA4.
+- `GET /api/activity` — return the latest 15 activity records; requires a Firebase ID token.
+
+The backend loads `backend/secret.env` in addition to its normal environment file. Add the variables shown in `backend/secret.env.example` to the existing ignored file without overwriting its other settings; the existing Firebase web configuration and GA4 Measurement Protocol values are stored there rather than in source. Set `FIREBASE_SERVICE_ACCOUNT_PATH` to a Firebase Admin service-account JSON file (ignored by Git), or configure `GOOGLE_APPLICATION_CREDENTIALS` with the host's protected credential path. Firebase Admin functionality returns `503` until valid server credentials are available. Never commit or share the service-account private key.
+
+`GA4_MEASUREMENT_ID` and `GA4_API_SECRET` configure server-side Measurement Protocol tracking. Set `GA4_DEBUG=true` only while validating events; it sends requests to Google's debug endpoint instead of recording them.
+
+The former inline configuration may still exist in Git history; restrict the Firebase API key and rotate the GA4 API secret if this repository was public.
 
 ### Mosque information site settings
 - `GET /api/site-config` — read mosque site settings; requires `Authorization: Bearer <MOSQUE_BACKEND_TOKEN>`.
@@ -95,10 +105,11 @@ curl http://gapim.onrender.com/infositemrsm
 Bugs? Any ideas for improvements? Feedback?
 Tell us on:
 1. 231046@langkawi.mrsm.edu.my
+2. [Contact Page](https://contact-mozzabot.vercel.app)
 
 ## Credits
 Credits:
-1. Ali Mozzabot I... Team Principal...            Website Developer...      [Github](https://github.com/RaspberryPiNArduinoUser)
+1. Ali Mozzabot I... Team Principal...          Developer...      [Github](https://github.com/RaspberryPiNArduinoUser)
 2. Eiko...             Right Hand Man(RHM)...     Graphic Designer...       [Github](https://github.com/zhafryanir)
 
 ## Notes

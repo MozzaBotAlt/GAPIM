@@ -6,6 +6,7 @@ import { Pool } from "pg";
 const hostedSecretsFile = "/etc/secrets/.env";
 const standardSecretsFile = fileURLToPath(new URL("./.env", import.meta.url));
 const localSecretsFile = fileURLToPath(new URL("./process.env", import.meta.url));
+const privateSecretsFile = fileURLToPath(new URL("./secret.env", import.meta.url));
 const infositeSettingsFile = fileURLToPath(new URL("./backendfeed.txt", import.meta.url));
 const gradeThresholdsMigrationFile = fileURLToPath(
   new URL("./MyPNGCalculator/migrations/001_create_grade_thresholds.sql", import.meta.url),
@@ -23,15 +24,17 @@ const defaultInfositeSettings = {
     timetableUrl: "",
   },
 };
-dotenv.config({
-  path:
-    process.env.SECRETS_FILE ||
-    (existsSync(hostedSecretsFile)
-      ? hostedSecretsFile
-      : existsSync(standardSecretsFile)
-        ? standardSecretsFile
-        : localSecretsFile),
-});
+const primarySecretsFile =
+  process.env.SECRETS_FILE ||
+  (existsSync(hostedSecretsFile)
+    ? hostedSecretsFile
+    : existsSync(standardSecretsFile)
+      ? standardSecretsFile
+      : localSecretsFile);
+dotenv.config({ path: primarySecretsFile });
+if (existsSync(privateSecretsFile) && privateSecretsFile !== primarySecretsFile) {
+  dotenv.config({ path: privateSecretsFile });
+}
 
 let pool = null;
 

@@ -28,47 +28,15 @@ import lvmRouter from "./lvm/router.js";
 import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
 //Google
-import { ga4RequestMiddleware, getGaClientId, trackGa4Event } from "./ga4.js";
+import { ga4RequestMiddleware, getGaClientId } from "./ga4.js";
 
-// Option A: Track all completed Express requests automatically
-app.use(ga4RequestMiddleware);
-
-// Option B: Fire a custom event inside any existing route handler
-/*app.post("/your-existing-route", (req, res) => {
-  void trackGa4Event(
-    "server_webhook_completed",
-    { source: "backend_worker" },
-    {
-      clientId: getGaClientId(req),
-      sessionId: req.body?.session_id,
-    },
-  );
-
-  // your existing response logic...
-});*/
-
-//Firebase
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyCkdTctm6toh8IjUKSrsjQy-DrogwY8A0c",
-  authDomain: "gapim2-9a3ba.firebaseapp.com",
-  projectId: "gapim2-9a3ba",
-  storageBucket: "gapim2-9a3ba.firebasestorage.app",
-  messagingSenderId: "800961151917",
-  appId: "1:800961151917:web:025fc56431547fc9175724",
-  measurementId: "G-KSCVMQP161"
-};
-
-// Initialize Firebase
-const firebase = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
+import {
+  verifyFirebaseToken,
+  logServerActivity,
+  getRecentServerLogs,
+  sendPushNotification,
+  trackServerAnalytics,
+} from "./firebase.js";
 
 //Constants
 const require = createRequire(import.meta.url);
@@ -97,6 +65,41 @@ app.use(helmet()); //Apply helmet
 app.use("/api/site-config", express.json({ limit: "64kb", strict: true }));
 app.use(express.json()); //Parse JSON bodies
 app.use(express.urlencoded({ extended: false }));
+app.use(ga4RequestMiddleware);
+
+// Protected routes using Firebase Auth, Firestore, FCM, and GA4.
+app.post("/api/activity", verifyFirebaseToken, async (req, res) => {
+  const { action, fcmToken, clientId } = req.body || {};
+  const uid = req.firebaseUser.uid;
+  const normalizedAction = action || "api_action";
+
+  const logId = await logServerActivity({
+    uid,
+    action: normalizedAction,
+    metadata: { ip: req.ip },
+  });
+
+  if (fcmToken) {
+    await sendPushNotification({
+      fcmToken,
+      title: "Activity Recorded",
+      body: `Action "${normalizedAction}" logged on server.`,
+    });
+  }
+
+  void trackServerAnalytics(
+    "backend_firebase_activity",
+    { action: normalizedAction },
+    clientId || getGaClientId(req),
+  );
+
+  res.json({ ok: true, logId, uid });
+});
+
+app.get("/api/activity", verifyFirebaseToken, async (_req, res) => {
+  const logs = await getRecentServerLogs(15);
+  res.json({ logs });
+});
 
 //version check
 const DEPLOYMENT_ID = process.env.VERCEL_DEPLOYMENT_ID || "v1";
@@ -113,7 +116,7 @@ app.get("/api/version", function (req, res) {
 });
 
 //Request Handlers
-//app.use(paywall);
+app.use(paywall);
 
 app.use((req, res, next) => {
   console.log(`Client's IP: ${req.ip}`);
