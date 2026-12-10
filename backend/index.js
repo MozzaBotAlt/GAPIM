@@ -28,27 +28,24 @@ import lvmRouter from "./lvm/router.js";
 import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
 //Google
-// 1. Create and inject the async GTM script tag
-// Example Node.js backend sending an event directly to GA4
-const MEASUREMENT_ID = "G-9GXC70KSWL"; // Your GA4 Measurement ID (not GTM-...)
-const API_SECRET = "A_AN6OCLQ-yxLWhiU25YwA";
+import { ga4RequestMiddleware, getGaClientId, trackGa4Event } from "./ga4.js";
 
-await fetch(
-  `https://www.google-analytics.com/mp/collect?measurement_id=${MEASUREMENT_ID}&api_secret=${API_SECRET}`,
-  {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      events: [
-        {
-          name: 'server_webhook_completed',
-          params: { source: 'backend_worker' },
-        },
-      ],
-    }),
-  }
-);
+// Option A: Track all completed Express requests automatically
+app.use(ga4RequestMiddleware);
 
+// Option B: Fire a custom event inside any existing route handler
+/*app.post("/your-existing-route", (req, res) => {
+  void trackGa4Event(
+    "server_webhook_completed",
+    { source: "backend_worker" },
+    {
+      clientId: getGaClientId(req),
+      sessionId: req.body?.session_id,
+    },
+  );
+
+  // your existing response logic...
+});*/
 
 //Firebase
 // Import the functions you need from the SDKs you need
