@@ -27,17 +27,26 @@ import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 
 //Google
 // 1. Create and inject the async GTM script tag
-const gtmScript = document.createElement('script');
-gtmScript.async = true;
-gtmScript.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-W876VJKQ';
-document.head.appendChild(gtmScript);
+// Example Node.js backend sending an event directly to GA4
+const MEASUREMENT_ID = 'G-XXXXXXXXXX'; // Your GA4 Measurement ID (not GTM-...)
+const API_SECRET = 'YOUR_GA4_API_SECRET';
 
-// 2. Initialize dataLayer and gtag function
-window.dataLayer = window.dataLayer || [];
-function gtag() {
-  window.dataLayer.push(arguments);
-}
-gtag('js', new Date());
+await fetch(
+  `https://www.google-analytics.com/mp/collect?measurement_id=${MEASUREMENT_ID}&api_secret=${API_SECRET}`,
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      events: [
+        {
+          name: 'server_webhook_completed',
+          params: { source: 'backend_worker' },
+        },
+      ],
+    }),
+  }
+);
+
 
 //Firebase
 // Import the functions you need from the SDKs you need
@@ -59,7 +68,7 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const firebase = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 
 //Constants
