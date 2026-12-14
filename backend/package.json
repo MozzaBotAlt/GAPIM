@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js mw/router.test.js lvm/router.test.js firebase.test.js ga4.test.js",
+    "test:backend": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js MyPNGCalculator/router.test.js mosqueinfosite/router.test.js mw/router.test.js lvm/router.test.js infositemrsm/routes.test.js firebase.test.js ga4.test.js",
     "test:qrag": "node --test cors.test.js qrag/artworks-router.test.js qrag/database.test.js",
     "experiment": "node ./experiment/exp_1.js"
   },
@@ -17,6 +17,7 @@
   "author": "",
   "license": "GPL-3.0-only",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cloudinary": "^2.11.0",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
@@ -24,6 +25,7 @@
     "express-rate-limit": "^8.1.0",
     "firebase-admin": "^13.10.0",
     "helmet": "^8.1.0",
+    "jose": "^6.3.1",
     "multer": "^2.5.0",
     "mysql2": "^3.3.2",
     "pg": "^8.4.5"

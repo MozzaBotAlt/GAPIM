@@ -18,8 +18,8 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
-import { registerInfositemrsmRoutes } from "./infositemrsm/lgk/script.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
+import { createInfositemrsmRouter } from "./infositemrsm/routes.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
@@ -57,8 +57,31 @@ const limiter = rateLimit({
 app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
 app.disable("x-powered-by"); //Disabling fingerprinting
 
-//Allow cross-origin requests from any site.
-app.use(cors(createCorsOptions()));
+//Keep the tenant API limited to the configured signage frontend origins.
+app.use(
+  cors((request, callback) => {
+    if (
+      ["/api/auth-code", "/api/session", "/api/data"].includes(
+        request.path.replace(/\/+$/, ""),
+      )
+    ) {
+      const origin = request.get("origin");
+      const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      callback(null, {
+        origin: origin && allowedOrigins.includes(origin) ? origin : false,
+        methods: ["GET", "POST", "PUT", "OPTIONS"],
+        allowedHeaders: ["Authorization", "Content-Type", "Accept"],
+        preflightContinue: true,
+      });
+      return;
+    }
+
+    callback(null, createCorsOptions());
+  }),
+);
 
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
@@ -159,6 +182,7 @@ app.get("/health", async (_req, res) => {
 app.use("/api/artworks", createQrAGRouter());
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api/site-config", createMosqueSiteConfigRouter());
+app.use("/api", createInfositemrsmRouter());
 app.use("/api", socialCors, socialPostsRouter);
 app.use(
   "/uploads/social",
@@ -166,7 +190,6 @@ app.use(
   express.static(socialImageDirectory, { maxAge: "1y", immutable: true }),
 );
 app.use("/api", apiRouter);
-registerInfositemrsmRoutes(app);
 app.use("/lvm", lvmRouter);
 
 app.post("/github/webhooks/", express.json({ type: "application/json" }), (request, response) => {

@@ -11,6 +11,12 @@ const infositeSettingsFile = fileURLToPath(new URL("./backendfeed.txt", import.m
 const gradeThresholdsMigrationFile = fileURLToPath(
   new URL("./MyPNGCalculator/migrations/001_create_grade_thresholds.sql", import.meta.url),
 );
+const infositemrsmMigrationFile = fileURLToPath(
+  new URL(
+    "./infositemrsm/backend-template/db/migrations/001_tenant_schema.sql",
+    import.meta.url,
+  ),
+);
 const defaultInfositeSettings = {
   slides: [],
   announcements: [],
@@ -194,6 +200,7 @@ export async function initializeDatabase() {
   `);
 
   await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
+  await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS json_documents (
@@ -234,6 +241,16 @@ export async function initializeDatabase() {
       getJsonColumnValue(initialInfositeSettings, "settings"),
     ]
   );
+
+  await db.query(`
+    INSERT INTO client_content (client_key, payload)
+    SELECT clients.client_key, documents.data
+    FROM client_apps AS clients
+    CROSS JOIN json_documents AS documents
+    WHERE clients.client_key = 'mrsm'
+      AND documents.document_key = 'infositemrsm'
+    ON CONFLICT (client_key) DO NOTHING;
+  `);
 
   return true;
 }

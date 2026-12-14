@@ -1,0 +1,14 @@
+{
+  "name": "infositemrsm-multitenant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@vercel/functions": "^2.2.12",
+    "bcryptjs": "^3.0.2",
+    "jose": "^6.1.0",
+    "pg": "^8.16.3"
+  }
+}

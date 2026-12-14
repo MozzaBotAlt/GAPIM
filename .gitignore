@@ -11,3 +11,6 @@ ca.pem
 /node_modules
 /backend/node_modules/
 backend/infositemrsm/template/backend/feed.json
+
+# Google
+gapim2-9a3ba-08346f51632d.json
