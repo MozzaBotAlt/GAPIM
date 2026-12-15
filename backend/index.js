@@ -61,7 +61,11 @@ app.disable("x-powered-by"); //Disabling fingerprinting
 app.use(
   cors((request, callback) => {
     if (
-      ["/api/auth-code", "/api/session", "/api/data"].includes(
+      [
+        "/infositemrsm/api/auth-code",
+        "/infositemrsm/api/session",
+        "/infositemrsm/api/data",
+      ].includes(
         request.path.replace(/\/+$/, ""),
       )
     ) {
@@ -182,7 +186,7 @@ app.get("/health", async (_req, res) => {
 app.use("/api/artworks", createQrAGRouter());
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api/site-config", createMosqueSiteConfigRouter());
-app.use("/api", createInfositemrsmRouter());
+app.use("/infositemrsm/api", createInfositemrsmRouter());
 app.use("/api", socialCors, socialPostsRouter);
 app.use(
   "/uploads/social",

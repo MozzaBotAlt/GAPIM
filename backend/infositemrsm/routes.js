@@ -80,15 +80,6 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
         return;
       }
 
-      if (matchedClient.client_key === "mrsm") {
-        await pool.query(
-          `INSERT INTO client_content (client_key, payload)
-           SELECT $1, data FROM json_documents WHERE document_key = $2
-           ON CONFLICT (client_key) DO NOTHING`,
-          [matchedClient.client_key, "infositemrsm"],
-        );
-      }
-
       const token = await createTenantToken(
         matchedClient.client_key,
         matchedClient.folder_path,

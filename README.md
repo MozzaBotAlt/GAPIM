@@ -12,7 +12,7 @@ Use of this is for educational purposes only
 
 ## URL to API
 URL to API is as listed below:
-- [Render](https://lvm-backend-j0ws.onrender.com)
+- [Render](https://gapim.onrender.com)
 
 ## API Endpoints
 
@@ -29,7 +29,7 @@ URL to API is as listed below:
 - `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
 
 ### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The backend allows cross-origin requests from any site. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
+Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. General API routes allow cross-origin requests; the InfoSiteMRSM tenant API is restricted to origins listed in `FRONTEND_ORIGINS`. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
@@ -79,24 +79,33 @@ Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_
 
 The redirect target defaults to `https://lvm-psi.vercel.app/`. Set `LVM_FRONTEND_URL` to change it; it must be an HTTPS URL without credentials, query, or fragment. The existing API root (`/`) remains the server status endpoint.
 
-### JSON settings storage
-- `GET /infositemrsm` - Pull the saved settings JSON document
-- `POST /infositemrsm` - Push a new settings JSON document
-- `PUT /infositemrsm` - Replace the saved settings JSON document
+### InfoSiteMRSM tenant API
 
-The `json_documents` table stores `slides`, `announcements`, and `settings` in separate PostgreSQL `JSONB` columns. It also retains the full request body in `data` so the existing API response format remains unchanged. On startup, existing documents are backfilled into the separate columns, and the `infositemrsm` document is initialized from `settings/n.json` when that file is present. If it is absent, the default is one blank slide (with template `1` and duration `5`), empty announcements, and `settings.slidingText` set to an empty string. `settings/m.json` lists the available slide template IDs.
+The InfoSiteMRSM frontend uses the deployed API base
+`https://gapim.onrender.com/infositemrsm/`. The public value is configured in
+the frontend's `api-config.js`; never put database credentials or JWT secrets
+there. On Render, set `FRONTEND_ORIGINS` to the exact frontend origin
+`https://infositemrsm.vercel.app` (and any local development origin).
 
-Example:
+- `POST /infositemrsm/api/auth-code` - Exchange a client access code for a
+  signed bearer token.
+- `GET /infositemrsm/api/session` - Validate the bearer token and tenant.
+- `GET /infositemrsm/api/data` - Read the authenticated tenant's feed.
+- `PUT /infositemrsm/api/data` (or `POST`) - Replace the authenticated
+  tenant's feed.
 
-```bash
-curl -X PUT http://gapim.onrender.com/infositemrsm \
-  -H "Content-Type: application/json" \
-  -d '{"slides":[{"title":"Welcome","message":"Hello","duration":5,"template":1}],"announcements":[],"settings":{"slidingText":"Welcome!"}}'
+A new tenant database starts with an empty feed. Export the existing feed from
+the legacy service and import it into the `mrsm` tenant using the authenticated
+`PUT /infositemrsm/api/data` route; a database change does not copy it
+automatically. The old `/infositemrsm/lgk` and `/api/infositemrsm/lgk` routes
+are no longer mounted.
 
-curl http://gapim.onrender.com/infositemrsm
-```
+### Legacy JSON settings storage
 
-`POST` returns `201 Created`; `PUT` replaces the same document and returns `200 OK`. Both methods accept a JSON request body, and `GET` returns the stored JSON directly. The existing database connection settings above are required.
+The `json_documents` table remains for legacy settings data, but its former
+`/infositemrsm` and `/api/infositemrsm/lgk` routes are no longer mounted. A new
+tenant feed starts empty. Export the old JSON from the legacy service and
+manually import it through the authenticated InfoSiteMRSM tenant API above.
 
 ### Webhooks
 - `POST /github/webhooks/` - GitHub webhook handler for issues and ping events

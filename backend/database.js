@@ -13,7 +13,7 @@ const gradeThresholdsMigrationFile = fileURLToPath(
 );
 const infositemrsmMigrationFile = fileURLToPath(
   new URL(
-    "./infositemrsm/backend-template/db/migrations/001_tenant_schema.sql",
+    "./infositemrsm/backend/db/migrations/001_tenant_schema.sql",
     import.meta.url,
   ),
 );
@@ -241,16 +241,6 @@ export async function initializeDatabase() {
       getJsonColumnValue(initialInfositeSettings, "settings"),
     ]
   );
-
-  await db.query(`
-    INSERT INTO client_content (client_key, payload)
-    SELECT clients.client_key, documents.data
-    FROM client_apps AS clients
-    CROSS JOIN json_documents AS documents
-    WHERE clients.client_key = 'mrsm'
-      AND documents.document_key = 'infositemrsm'
-    ON CONFLICT (client_key) DO NOTHING;
-  `);
 
   return true;
 }
