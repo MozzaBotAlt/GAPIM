@@ -67,7 +67,7 @@ async function startTestServer(pool) {
 
 test("tenant API authenticates a client and reads and updates its feed", async (t) => {
   process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-characters";
-  process.env.FRONTEND_ORIGINS = "https://signage.example";
+  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app";
   const legacyFeed = { slides: [{ title: "Existing slide" }], events: [], settings: {} };
   const pool = new MemoryPool(await bcrypt.hash("valid-code", 4), legacyFeed);
   const server = await startTestServer(pool);
@@ -113,7 +113,7 @@ test("tenant API authenticates a client and reads and updates its feed", async (
 
 test("tenant API rejects invalid access codes, unauthenticated feed access, and unsupported methods", async (t) => {
   process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-characters";
-  process.env.FRONTEND_ORIGINS = "https://signage.example";
+  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app";
   const pool = new MemoryPool(await bcrypt.hash("valid-code", 4));
   const server = await startTestServer(pool);
   t.after(server.close);

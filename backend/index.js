@@ -21,7 +21,7 @@ import apiRouter from "./routes/api.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createInfositemrsmRouter } from "./infositemrsm/routes.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import { createCorsOptions } from "./cors.js";
+import { createCorsOptions } from "./cors2.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 import lvmRouter from "./lvm/router.js";

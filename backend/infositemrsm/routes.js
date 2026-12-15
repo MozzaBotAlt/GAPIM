@@ -4,7 +4,7 @@ import getPool from "../database.js";
 import {
   createTenantToken,
   verifyTenantToken,
-} from "./backend-template/lib/tenant-auth.js";
+} from "./backend/lib/tenant-auth.js";
 
 const emptyFeed = { slides: [], events: [], settings: {} };
 
