@@ -7,8 +7,8 @@ import { createInfositemrsmRouter } from "./routes.js";
 class MemoryPool {
   constructor(accessCodeHash) {
     this.clients = [{
-      client_key: "mrsm",
-      folder_path: "/clients/mrsm/",
+      client_key: "lgk",
+      folder_path: "/clients/lgk/",
       access_code: accessCodeHash,
     }];
     this.feeds = new Map();
@@ -59,7 +59,7 @@ async function startTestServer(pool) {
 
 test("tenant API authenticates a client and reads and updates its feed", async (t) => {
   process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-characters";
-  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app";
+  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app/";
   const pool = new MemoryPool(await bcrypt.hash("valid-code", 4));
   const server = await startTestServer(pool);
   t.after(server.close);
@@ -71,15 +71,15 @@ test("tenant API authenticates a client and reads and updates its feed", async (
   });
   assert.equal(authResponse.status, 200);
   const session = await authResponse.json();
-  assert.equal(session.clientKey, "mrsm");
-  assert.equal(session.folderPath, "/clients/mrsm/");
+  assert.equal(session.clientKey, "lgk");
+  assert.equal(session.folderPath, "/clients/lgk/");
   assert.equal(typeof session.token, "string");
 
   const headers = { Authorization: `Bearer ${session.token}` };
   const sessionResponse = await fetch(`${server.baseUrl}/infositemrsm/api/session`, { headers });
   assert.deepEqual(await sessionResponse.json(), {
-    clientKey: "mrsm",
-    folderPath: "/clients/mrsm/",
+    clientKey: "lgk",
+    folderPath: "/clients/lgk/",
   });
 
   const emptyFeedResponse = await fetch(`${server.baseUrl}/infositemrsm/api/data`, { headers });
@@ -114,7 +114,7 @@ test("tenant API authenticates a client and reads and updates its feed", async (
 
 test("tenant API rejects invalid access codes, unauthenticated feed access, and unsupported methods", async (t) => {
   process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-characters";
-  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app";
+  process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app/";
   const pool = new MemoryPool(await bcrypt.hash("valid-code", 4));
   const server = await startTestServer(pool);
   t.after(server.close);
@@ -142,6 +142,17 @@ test("tenant API rejects invalid access codes, unauthenticated feed access, and 
   assert.equal(optionsResponse.status, 204);
   assert.equal(
     optionsResponse.headers.get("access-control-allow-origin"),
+    "https://infositemrsm.vercel.app",
+  );
+
+  process.env.FRONTEND_ORIGINS = "";
+  const defaultOriginResponse = await fetch(`${server.baseUrl}/infositemrsm/api/data`, {
+    method: "OPTIONS",
+    headers: { Origin: "https://infositemrsm.vercel.app" },
+  });
+  assert.equal(defaultOriginResponse.status, 204);
+  assert.equal(
+    defaultOriginResponse.headers.get("access-control-allow-origin"),
     "https://infositemrsm.vercel.app",
   );
 

@@ -5,10 +5,10 @@ import { createTenantToken, verifyTenantToken } from './tenant-auth.js';
 process.env.JWT_SECRET = 'test-secret-with-at-least-thirty-two-characters';
 
 test('tenant token verifies its signed client key and folder', async () => {
-  const token = await createTenantToken('mrsm', '/clients/mrsm/');
+  const token = await createTenantToken('lgk', '/clients/lgk/');
   assert.deepEqual(await verifyTenantToken(token), {
-    clientKey: 'mrsm',
-    folderPath: '/clients/mrsm/'
+    clientKey: 'lgk',
+    folderPath: '/clients/lgk/'
   });
 });
 
@@ -17,6 +17,6 @@ test('tenant token rejects a folder that does not match its client key', async (
 });
 
 test('tenant token rejects an invalid signature', async () => {
-  const token = await createTenantToken('mrsm', '/clients/mrsm/');
+  const token = await createTenantToken('lgk', '/clients/lgk/');
   await assert.rejects(verifyTenantToken(`${token.slice(0, -1)}x`));
 });

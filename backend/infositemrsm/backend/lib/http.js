@@ -10,12 +10,15 @@ export function sendJson(response, status, body, headers = {}) {
 
 export function applyCors(request, response) {
   const origin = request.headers.origin;
-  const allowedOrigins = (process.env.FRONTEND_ORIGINS || '')
-    .split(',')
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set([
+    'https://infositemrsm.vercel.app',
+    ...(process.env.FRONTEND_ORIGINS || '')
+      .split(',')
+      .map((item) => item.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  ]);
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !allowedOrigins.has(origin.replace(/\/+$/, ''))) {
     sendJson(response, 403, { error: 'Origin is not allowed.' });
     return false;
   }

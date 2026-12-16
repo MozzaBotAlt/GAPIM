@@ -11,12 +11,15 @@ const emptyFeed = { slides: [], events: [], settings: {} };
 function applyCors(request, response, next) {
   response.setHeader("Cache-Control", "no-store");
   const origin = request.get("origin");
-  const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set([
+    "https://infositemrsm.vercel.app",
+    ...(process.env.FRONTEND_ORIGINS || "")
+      .split(",")
+      .map((item) => item.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ]);
 
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !allowedOrigins.has(origin.replace(/\/+$/, ""))) {
     response.removeHeader("Access-Control-Allow-Origin");
     response.status(403).json({ error: "Origin is not allowed." });
     return false;
