@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { Writable } from 'node:stream'
 import express from 'express'
 import { test } from 'node:test'
 import { createArtworkRouter } from './artworks-router.js'
@@ -56,6 +57,76 @@ test('artwork lookup retains legacy qr_id support', async () => {
   assert.match(query.text, /WHERE qr_id = \$1/)
   assert.deepEqual(query.values, ['legacy-id'])
 })
+
+  test('student details are saved on upload and remain optional', async () => {
+    const saved = []
+    const pool = {
+      async query(text, values) {
+        saved.push(values)
+        return { rows: [{ artist: values[5], student_class: values[6], student_batch: values[7] }] }
+      },
+    }
+    const cloudinary = {
+      uploader: {
+        upload_stream(_options, callback) {
+          return new Writable({
+            write(_chunk, _encoding, done) { done() },
+            final(done) { callback(null, { secure_url: 'https://example.test/image', public_id: 'image' }); done() },
+          })
+        },
+      },
+    }
+    await withArtworkServer(pool, async (baseUrl) => {
+      async function upload(fields) {
+        const data = new FormData()
+        data.set('title', 'Artwork')
+        data.set('image', new Blob(['image'], { type: 'image/jpeg' }), 'art.jpg')
+        for (const [field, value] of Object.entries(fields)) data.set(field, value)
+        return fetch(baseUrl, { method: 'POST', body: data })
+      }
+      const response = await upload({ artist: '  A Student  ', student_class: ' 4 Amanah ', student_batch: ' Batch One ' })
+      assert.equal(response.status, 201)
+      assert.deepEqual(await response.json(), { artist: 'A Student', student_class: '4 Amanah', student_batch: 'Batch One' })
+      assert.equal((await upload({})).status, 201)
+      assert.deepEqual(saved[1].slice(5), [null, null, null])
+      assert.equal((await upload({ student_class: 'x'.repeat(161) })).status, 400)
+      assert.equal(saved.length, 2)
+    }, { cloudinary })
+  })
+
+  test('admins can update or clear student details and invalid values are rejected', async () => {
+    const updates = []
+    const pool = {
+      async connect() {
+        return {
+          async query(text, values) {
+            if (text.startsWith('SELECT')) return { rows: [{ qr_id: 'stop' }], rowCount: 1 }
+            if (text.startsWith('UPDATE')) {
+              updates.push({ text, values })
+              return { rows: [{ artist: values[1], student_class: values[2], student_batch: values[3] }], rowCount: 1 }
+            }
+            return { rows: [], rowCount: 0 }
+          },
+          release() {},
+        }
+      },
+    }
+    const token = 'a'.repeat(32)
+    await withArtworkServer(pool, async (baseUrl) => {
+      const update = (body) => fetch(`${baseUrl}?id=stop`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+        body: JSON.stringify(body),
+      })
+      const response = await update({ artist: ' Student ', student_class: '', student_batch: ' Batch ' })
+      assert.equal(response.status, 200)
+      assert.deepEqual(await response.json(), { artist: 'Student', student_class: null, student_batch: 'Batch' })
+      assert.equal((await update({ student_batch: 123 })).status, 400)
+      assert.equal((await update({ artist: 'x'.repeat(161) })).status, 400)
+      assert.equal(updates.length, 1)
+    }, { adminApiToken: token })
+    assert.deepEqual(updates[0].values, ['stop', 'Student', null, 'Batch'])
+  })
 
   test('tour list orders numbered stops before unnumbered artworks', async () => {
     let statement

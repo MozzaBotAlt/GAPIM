@@ -25,6 +25,7 @@ import { createCorsOptions } from "./cors2.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 import { createMosqueTenantRouter } from "./mosqueinfosite/tenants.js";
+import { createMrsmComplaintsRouter } from "./mrsmcomplaints/index.js";
 import lvmRouter from "./lvm/router.js";
 import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
@@ -74,6 +75,31 @@ setup().then(() => {
 //Keep the tenant API limited to the configured signage frontend origins.
 app.use(
   cors((request, callback) => {
+    if (request.path.replace(/\/+$/, "").startsWith("/mrsmcomplaints/api/")) {
+      const origin = request.get("origin");
+      const allowedOrigins = new Set([
+        "https://sk-mrsm.vercel.app",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        ...(process.env.MRSM_COMPLAINT_FRONTEND_ORIGINS || "")
+          .split(",")
+          .map((item) => item.trim().replace(/\/+$/, ""))
+          .filter(Boolean),
+      ]);
+      const normalizedOrigin = origin?.replace(/\/+$/, "");
+      callback(null, {
+        origin: normalizedOrigin && allowedOrigins.has(normalizedOrigin) ? origin : false,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: [
+          "Authorization",
+          "Content-Type",
+          "Accept",
+          "Idempotency-Key",
+          "X-Idempotency-Key",
+        ],
+      });
+      return;
+    }
     if (request.path.replace(/\/+$/, "").startsWith("/mosqueinfosite/api/")) {
       const origin = request.get("origin");
       const allowedOrigins = new Set((process.env.MOSQUE_FRONTEND_ORIGINS || "")
@@ -179,7 +205,9 @@ app.get("/api/version", function (req, res) {
 app.use(paywall);
 
 app.use((req, res, next) => {
-  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") || req.path.startsWith("/mosqueinfosite/api/");
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") ||
+    req.path.startsWith("/mosqueinfosite/api/") ||
+    req.path.startsWith("/mrsmcomplaints/api/");
   if (!isInfoSiteRequest) {
     console.log(`Client's IP: ${req.ip}`);
   }
@@ -189,7 +217,9 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const isQrAGRequest =
     req.path === "/api/artworks" || req.path.startsWith("/api/artworks/");
-  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") || req.path.startsWith("/mosqueinfosite/api/");
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") ||
+    req.path.startsWith("/mosqueinfosite/api/") ||
+    req.path.startsWith("/mrsmcomplaints/api/");
   if (req.method === "PUT" && !isQrAGRequest && !isInfoSiteRequest) {
     void saveIncomingRequest(req).catch((error) => {
       console.warn("Could not persist PUT request payload:", error.message);
@@ -225,6 +255,7 @@ app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() })
 app.use("/api/site-config", createMosqueSiteConfigRouter());
 app.use("/infositemrsm/api", createInfositemrsmRouter());
 app.use("/mosqueinfosite/api", createMosqueTenantRouter({ pool: getPool() }));
+app.use("/mrsmcomplaints/api", createMrsmComplaintsRouter({ pool: getPool() }));
 app.use("/api", socialCors, socialPostsRouter);
 app.use(
   "/uploads/social",

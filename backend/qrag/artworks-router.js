@@ -9,7 +9,8 @@ if (!Number.isSafeInteger(MAX_FILE_SIZE) || MAX_FILE_SIZE < 1) {
 const MAX_TITLE_LENGTH = 160
 const MAX_DESCRIPTION_LENGTH = 5000
 const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, artist, year, medium, image_url, image_public_id, accent, tour_order, created_at, updated_at'
+const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, artist, student_class, student_batch, year, medium, image_url, image_public_id, accent, tour_order, created_at, updated_at'
+const studentFields = ['artist', 'student_class', 'student_batch']
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -139,15 +140,21 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
     if (description.length > MAX_DESCRIPTION_LENGTH) {
       return response.status(400).json({ error: 'Description must be 5000 characters or fewer.' })
     }
+    for (const field of studentFields) {
+      if (body[field] !== undefined && (typeof body[field] !== 'string' || body[field].trim().length > 160)) {
+        return response.status(400).json({ error: `${field} must be text of 160 characters or fewer.` })
+      }
+    }
     if (!file) return response.status(400).json({ error: 'An artwork image is required.' })
     let hostedImage
     try {
       hostedImage = await uploadToCloudinary(cloudinary, file.buffer)
       const result = await pool.query(
-        `INSERT INTO artworks (qr_id, title, description, image_url, image_public_id)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO artworks (qr_id, title, description, image_url, image_public_id, artist, student_class, student_batch)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          RETURNING ${artworkFields}`,
-        [randomUUID(), title, description, hostedImage.secure_url, hostedImage.public_id],
+        [randomUUID(), title, description, hostedImage.secure_url, hostedImage.public_id,
+          ...studentFields.map((field) => body[field]?.trim() || null)],
       )
       return response.status(201).json(result.rows[0])
     } catch (error) {
@@ -165,16 +172,22 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
     const hasTitle = Object.prototype.hasOwnProperty.call(body, 'title')
     const hasDescription = Object.prototype.hasOwnProperty.call(body, 'description')
     const hasTourOrder = Object.prototype.hasOwnProperty.call(body, 'tour_order')
+    const updatedStudentFields = studentFields.filter((field) => Object.prototype.hasOwnProperty.call(body, field))
 
     if (!artworkId) return response.status(400).json({ error: 'A valid artwork ID is required in the id query parameter.' })
-    if (!hasTitle && !hasDescription && !hasTourOrder && !file) {
-      return response.status(400).json({ error: 'Provide a title, description, tour order, or replacement image to update.' })
+    if (!hasTitle && !hasDescription && !hasTourOrder && !updatedStudentFields.length && !file) {
+      return response.status(400).json({ error: 'Provide artwork details or a replacement image to update.' })
     }
     if (hasTitle && (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > MAX_TITLE_LENGTH)) {
       return response.status(400).json({ error: 'Title must be non-empty and 160 characters or fewer.' })
     }
     if (hasDescription && (typeof body.description !== 'string' || body.description.trim().length > MAX_DESCRIPTION_LENGTH)) {
       return response.status(400).json({ error: 'Description must be text and 5000 characters or fewer.' })
+    }
+    for (const field of updatedStudentFields) {
+      if (typeof body[field] !== 'string' || body[field].trim().length > 160) {
+        return response.status(400).json({ error: `${field} must be text of 160 characters or fewer.` })
+      }
     }
     const tourOrder = body.tour_order === '' || body.tour_order === null ? null : Number(body.tour_order)
     if (hasTourOrder && body.tour_order !== '' && body.tour_order !== null && (
@@ -216,6 +229,10 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
       if (hasTourOrder) {
         values.push(tourOrder)
         assignments.push(`tour_order = $${values.length}`)
+      }
+      for (const field of updatedStudentFields) {
+        values.push(body[field].trim() || null)
+        assignments.push(`${field} = $${values.length}`)
       }
       if (hostedImage) {
         values.push(hostedImage.secure_url)

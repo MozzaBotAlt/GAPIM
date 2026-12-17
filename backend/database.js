@@ -24,6 +24,18 @@ const infositemrsmControlPlaneMigrationFile = fileURLToPath(
     import.meta.url,
   ),
 );
+const mrsmComplaintMigrationFile = fileURLToPath(
+  new URL(
+    "./mrsmcomplaints/database/migrations/001_complaints.sql",
+    import.meta.url,
+  ),
+);
+const mrsmComplaintAppendOnlyMigrationFile = fileURLToPath(
+  new URL(
+    "./mrsmcomplaints/database/migrations/002_append_only.sql",
+    import.meta.url,
+  ),
+);
 const defaultInfositeSettings = {
   slides: [],
   announcements: [],
@@ -209,6 +221,8 @@ export async function initializeDatabase() {
   await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmControlPlaneMigrationFile, "utf8"));
+  await db.query(readFileSync(mrsmComplaintMigrationFile, "utf8"));
+  await db.query(readFileSync(mrsmComplaintAppendOnlyMigrationFile, "utf8"));
   await initializeMosqueTenants(db);
 
   await db.query(`
