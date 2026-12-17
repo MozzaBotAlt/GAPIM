@@ -50,6 +50,8 @@ export function createCorsOptions() {
       "X-Session-Token",
       "X-API-Key",
       "X-Access-Token",
+      "Control-Allow-Origin"
+      "Access-Control-Allow-Origin"
     ],
   };
 }
