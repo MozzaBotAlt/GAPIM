@@ -73,8 +73,19 @@ app.use(
       callback(null, {
         origin: normalizedOrigin && allowedOrigins.has(normalizedOrigin) ? origin : false,
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Authorization", "Content-Type", "Accept"],
-        preflightContinue: true,
+        allowedHeaders: [
+          "Authorization",
+          "Content-Type",
+          "Accept",
+          "X-Requested-With",
+          "X-Admin-Token",
+          "X-Client-Token",
+          "X-User-Token",
+          "X-Session-Token",
+          "X-API-Key",
+          "X-Access-Token",
+        ],
+        preflightContinue: false,
       });
       return;
     }

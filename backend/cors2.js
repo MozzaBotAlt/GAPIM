@@ -1,41 +1,53 @@
 const ALLOWED_ORIGINS = [
-"https://mozzabot.vercel.app/",
-"https://lvm-psi.vercel.app/",
-"http://localhost/",
-"https://infositemrsm.vercel.app/",
-"https://contact-mozzabot.vercel.app/",
-"https://afcs-emaz.vercel.app/",
-"https://qrag.vercel.app/",
-"https://my-png-calc.vercel.app/",
+  "https://mozzabot.vercel.app/",
+  "https://lvm-psi.vercel.app/",
+  "http://localhost/",
+  "https://infositemrsm.vercel.app/",
+  "https://contact-mozzabot.vercel.app/",
+  "https://afcs-emaz.vercel.app/",
+  "https://qrag.vercel.app/",
+  "https://my-png-calc.vercel.app/",
 ];
 
 export function createCorsOptions() {
-return {
+  const normalizeOrigin = (origin) => origin.trim().replace(/\/+$/, "");
+  const configuredOrigins = [
+    ...ALLOWED_ORIGINS,
+    ...(process.env.FRONTEND_ORIGINS || "").split(","),
+  ]
+    .map((origin) => normalizeOrigin(origin))
+    .filter(Boolean);
+  const allowedOrigins = new Set(configuredOrigins);
+
+  return {
     origin(requestOrigin, callback) {
       // Allow requests without an Origin header (such as curl, Postman, or server-to-server calls)
-    if (!requestOrigin) {
+      if (!requestOrigin) {
         return callback(null, true);
-    }
+      }
 
-    if (ALLOWED_ORIGINS.includes(requestOrigin)) {
+      const normalizedRequestOrigin = normalizeOrigin(requestOrigin);
+
+      if (allowedOrigins.has(normalizedRequestOrigin)) {
         return callback(null, true);
-    }
+      }
 
-    return callback(
+      return callback(
         new Error(`Origin not allowed by CORS: ${requestOrigin}`),
-    );
+      );
     },
-    methods: ["GET", "POST", "PUT", "OPTIONS"],
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Requested-With",
-    "X-Admin-Token",
-    "X-Client-Token",
-    "X-User-Token",
-    "X-Session-Token",
-    "X-API-Key",
-    "X-Access-Token",
+      "Content-Type",
+      "Authorization",
+      "Accept",
+      "X-Requested-With",
+      "X-Admin-Token",
+      "X-Client-Token",
+      "X-User-Token",
+      "X-Session-Token",
+      "X-API-Key",
+      "X-Access-Token",
     ],
-};
+  };
 }
