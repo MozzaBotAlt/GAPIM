@@ -317,8 +317,13 @@ console.info("QRAG database tables are ready.");
 app.listen(PORT, '0.0.0.0', async () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);
   await setup();
-  await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);
-  console.info("Fetched date endpoint successfully.");
+  try {
+    await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);
+    console.info("Fetched date endpoint successfully.");
+    const dateResponse = await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);
+    const dateData = await dateResponse.json();
+    console.info("Date:", dateData);
+  } catch (error) {
+    console.warn("Could not fetch date endpoint during startup:", error.message);
+  }
 });
-
-console.info("Date:", await (await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`)).json());

@@ -221,8 +221,6 @@ export async function initializeDatabase() {
   await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmControlPlaneMigrationFile, "utf8"));
-  await db.query(readFileSync(mrsmComplaintMigrationFile, "utf8"));
-  await db.query(readFileSync(mrsmComplaintAppendOnlyMigrationFile, "utf8"));
   await initializeMosqueTenants(db);
 
   await db.query(`

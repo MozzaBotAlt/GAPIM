@@ -157,50 +157,57 @@ async function cacheImage(sourceUrl, mediaId) {
         throw new Error("Instagram returned an unsupported image host.");
     }
 
-    const response = await fetch(sourceUrl, { redirect: "error" });
-    if (!response.ok) {
-        throw new Error(`Instagram image download returned HTTP ${response.status}.`);
-    }
-
-    const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    const extension = allowedImageTypes.get(contentType);
-    if (!extension) {
-        throw new Error("Instagram returned an unsupported image type.");
-    }
-
-    const contentLength = Number(response.headers.get("content-length"));
-    if (Number.isFinite(contentLength) && contentLength > maxImageBytes) {
-        throw new Error("Instagram image exceeds the cache size limit.");
-    }
-
-    if (!response.body) {
-        throw new Error("Instagram image response has no body.");
-    }
-
-    const reader = response.body.getReader();
-    const chunks = [];
-    let imageSize = 0;
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-            break;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    
+    try {
+        const response = await fetch(sourceUrl, { redirect: "error", signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(`Instagram image download returned HTTP ${response.status}.`);
         }
-        imageSize += value.byteLength;
-        if (imageSize > maxImageBytes) {
-            await reader.cancel();
+
+        const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const extension = allowedImageTypes.get(contentType);
+        if (!extension) {
+            throw new Error("Instagram returned an unsupported image type.");
+        }
+
+        const contentLength = Number(response.headers.get("content-length"));
+        if (Number.isFinite(contentLength) && contentLength > maxImageBytes) {
             throw new Error("Instagram image exceeds the cache size limit.");
         }
-        chunks.push(Buffer.from(value));
-    }
 
-    if (imageSize === 0) {
-        throw new Error("Instagram image has an invalid size.");
-    }
+        if (!response.body) {
+            throw new Error("Instagram image response has no body.");
+        }
 
-    const image = Buffer.concat(chunks, imageSize);
-    const fileName = `${createHash("sha256").update(mediaId).digest("hex").slice(0, 24)}.${extension}`;
-    await writeFile(path.join(imageDir, fileName), image);
-    return fileName;
+        const reader = response.body.getReader();
+        const chunks = [];
+        let imageSize = 0;
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+                break;
+            }
+            imageSize += value.byteLength;
+            if (imageSize > maxImageBytes) {
+                await reader.cancel();
+                throw new Error("Instagram image exceeds the cache size limit.");
+            }
+            chunks.push(Buffer.from(value));
+        }
+        
+        if (imageSize === 0) {
+            throw new Error("Instagram image has an invalid size.");
+        }
+
+        const image = Buffer.concat(chunks, imageSize);
+        const fileName = `${createHash("sha256").update(mediaId).digest("hex").slice(0, 24)}.${extension}`;
+        await writeFile(path.join(imageDir, fileName), image);
+        return fileName;
+    } finally {
+        clearTimeout(timeout);
+    }
 }
 
 async function syncPosts() {
@@ -213,12 +220,19 @@ async function syncPosts() {
     graphUrl.searchParams.set("limit", "20");
     graphUrl.searchParams.set("access_token", instagramAccessToken);
 
-    const response = await fetch(graphUrl, { redirect: "error" });
-    if (!response.ok) {
-        throw new Error(`Instagram Graph API returned HTTP ${response.status}.`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    
+    let response, payload;
+    try {
+        response = await fetch(graphUrl, { redirect: "error", signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(`Instagram Graph API returned HTTP ${response.status}.`);
+        }
+        payload = await response.json();
+    } finally {
+        clearTimeout(timeout);
     }
-
-    const payload = await response.json();
     if (!Array.isArray(payload.data)) {
         throw new Error("Instagram Graph API returned an invalid media list.");
     }

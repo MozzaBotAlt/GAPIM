@@ -57,7 +57,12 @@ function createAccessCode() {
 }
 
 async function withTransaction(pool, callback) {
-  const client = typeof pool.connect === "function" ? await pool.connect() : pool;
+  let client;
+  try {
+    client = typeof pool.connect === "function" ? await pool.connect() : pool;
+  } catch (error) {
+    throw new Error(`Failed to acquire database connection: ${error.message}`);
+  }
   try {
     await client.query("BEGIN");
     const result = await callback(client);
@@ -369,8 +374,8 @@ export function createInfositemrsmRouter({
 
     const deviceId = typeof request.body?.deviceId === "string"
       ? request.body.deviceId.trim()
-      : "";
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId)) {
+      : null;
+    if (!deviceId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deviceId)) {
       response.status(400).json({ error: "A valid anonymous device ID is required." });
       return;
     }
