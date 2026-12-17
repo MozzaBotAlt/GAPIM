@@ -57,6 +57,60 @@ test('artwork lookup retains legacy qr_id support', async () => {
   assert.deepEqual(query.values, ['legacy-id'])
 })
 
+  test('tour list orders numbered stops before unnumbered artworks', async () => {
+    let statement
+    await withArtworkServer({
+      async query(text) {
+        statement = text
+        return { rows: [] }
+      },
+    }, async (baseUrl) => {
+      const response = await fetch(baseUrl)
+      assert.equal(response.status, 200)
+    })
+    assert.match(statement, /ORDER BY tour_order ASC NULLS LAST, created_at DESC/)
+  })
+
+  test('tour order accepts positive integers and rejects invalid values', async () => {
+    const updates = []
+    const pool = {
+      async connect() {
+        return {
+          async query(text, values) {
+            if (text.startsWith('SELECT')) return { rows: [{ qr_id: 'stop' }], rowCount: 1 }
+            if (text.startsWith('UPDATE')) {
+              updates.push(values)
+              return { rows: [{ qr_id: 'stop', tour_order: values[1] }], rowCount: 1 }
+            }
+            return { rows: [], rowCount: 0 }
+          },
+          release() {},
+        }
+      },
+    }
+    const token = 'a'.repeat(32)
+    await withArtworkServer(pool, async (baseUrl) => {
+      for (const [value, expected] of [[2, 2], ['', null]]) {
+        const response = await fetch(`${baseUrl}?id=stop`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+          body: JSON.stringify({ tour_order: value }),
+        })
+        assert.equal(response.status, 200)
+        assert.equal((await response.json()).tour_order, expected)
+      }
+      for (const value of [-1, 0, '1.5', '2147483648']) {
+        const response = await fetch(`${baseUrl}?id=stop`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-admin-token': token },
+          body: JSON.stringify({ tour_order: value }),
+        })
+        assert.equal(response.status, 400)
+      }
+    }, { adminApiToken: token })
+    assert.deepEqual(updates, [['stop', 2], ['stop', null]])
+  })
+
 test('artwork updates require the configured admin token', async () => {
   const barcodeId = 'c71bff63-5990-442b-a8c0-1e9aca73b552'
 

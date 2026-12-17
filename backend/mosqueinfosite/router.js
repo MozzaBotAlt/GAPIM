@@ -6,7 +6,7 @@ import express from "express";
 
 const defaultConfigPath = resolve(dirname(fileURLToPath(import.meta.url)), "site-config.json");
 
-function isSiteConfig(value) {
+export function isSiteConfig(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const isString = (item) => typeof item === "string";
 

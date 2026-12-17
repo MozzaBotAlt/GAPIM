@@ -34,12 +34,12 @@ Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
 
-- `GET /api/artworks` - List up to 200 artworks, newest first.
+- `GET /api/artworks` - List up to 200 artworks, ordered by `tour_order` ascending, with unnumbered artworks last (newest first).
 - `GET /api/artworks?id=<id>` or `GET /api/artworks?barcode_id=<id>` - Fetch an artwork by its barcode UUID or legacy `qr_id`. The `ARTWORK:` barcode prefix is optional. Returns `404` when no artwork matches.
 - `POST /api/artworks` - Create an artwork using `multipart/form-data` fields `title` (required), `description` (optional), and `image` (required file). Returns `201` and the saved artwork.
-- `PUT /api/artworks?id=<id>` - Update at least one of `title`, `description`, or `image` using `multipart/form-data`. Requires the `x-admin-token` header.
+- `PUT /api/artworks?id=<id>` - Update at least one of `title`, `description`, `tour_order`, or `image` using JSON or `multipart/form-data`. `tour_order` is a positive integer, or an empty string or null to clear it. Requires the `x-admin-token` header.
 
-Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `artist`, `year`, `medium`, `image_url`, `image_public_id`, `accent`, `created_at`, and `updated_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 10 MB by default (JPEG, PNG, or WebP); `MAX_UPLOAD_BYTES` can change the upload limit. PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. Configure a random `ADMIN_API_TOKEN` of at least 32 bytes for update access. The database schema is initialized during backend startup and upgrades existing artwork tables without removing legacy IDs.
+Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `artist`, `year`, `medium`, `image_url`, `image_public_id`, `accent`, `tour_order`, `created_at`, and `updated_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 10 MB by default (JPEG, PNG, or WebP); `MAX_UPLOAD_BYTES` can change the upload limit. PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. Configure a random `ADMIN_API_TOKEN` of at least 32 bytes for update access. The database schema is initialized during backend startup and upgrades existing artwork tables without removing legacy IDs.
 
 ### MyPNG calculator API
 - `GET /api/grade-thresholds` - Return saved grade thresholds and their `updatedAt` time.
@@ -62,6 +62,17 @@ The backend loads `backend/secret.env` in addition to its normal environment fil
 The former inline configuration may still exist in Git history; restrict the Firebase API key and rotate the GA4 API secret if this repository was public.
 
 ### Mosque information site settings
+The multi-tenant mosque API is mounted at `/mosqueinfosite/api`. It uses the
+same access-code, manager, owner lifecycle, heartbeat, and audit contracts as
+InfoSiteMRSM, but stores data in a separate `mosqueinfosite` PostgreSQL schema
+and signs tokens with a separate issuer. Configure `DATABASE_URL`,
+`JWT_SECRET` (at least 32 characters), and `MOSQUE_FRONTEND_ORIGINS` (exact,
+comma-separated mosque frontend origins). Startup creates the schema. Run
+`node mosqueinfosite/provision-owner.mjs` from `backend`, execute its printed
+SQL once, and securely save the one-time owner code. Use the mosque frontend's
+`/control` to provision clients and rotate credentials thereafter.
+
+The original single-mosque endpoint remains available for migration:
 - `GET /api/site-config` — read mosque site settings; requires `Authorization: Bearer <MOSQUE_BACKEND_TOKEN>`.
 - `PUT /api/site-config` — replace mosque site settings; requires the same bearer token and a valid site-config JSON body.
 

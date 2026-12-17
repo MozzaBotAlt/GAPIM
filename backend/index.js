@@ -24,6 +24,7 @@ import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { createCorsOptions } from "./cors2.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
+import { createMosqueTenantRouter } from "./mosqueinfosite/tenants.js";
 import lvmRouter from "./lvm/router.js";
 import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
@@ -57,9 +58,33 @@ const limiter = rateLimit({
 app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
 app.disable("x-powered-by"); //Disabling fingerprinting
 
+async function setup() {
+  console.log("Running startup script...");
+  await initializeDatabase();
+  await initializeQrAGDatabase();
+  console.log("Database initialization completed.");
+  console.log("Running additional startup tasks if any...");
+}
+setup().then(() => {
+  console.log("Startup script completed successfully.");
+}).catch((error) => {
+  console.error("Error running startup script:", error);
+});
+
 //Keep the tenant API limited to the configured signage frontend origins.
 app.use(
   cors((request, callback) => {
+    if (request.path.replace(/\/+$/, "").startsWith("/mosqueinfosite/api/")) {
+      const origin = request.get("origin");
+      const allowedOrigins = new Set((process.env.MOSQUE_FRONTEND_ORIGINS || "")
+        .split(",").map((item) => item.trim().replace(/\/+$/, "")).filter(Boolean));
+      callback(null, {
+        origin: origin && allowedOrigins.has(origin.replace(/\/+$/, "")) ? origin : false,
+        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Authorization", "Content-Type", "Accept"],
+      });
+      return;
+    }
     if (request.path.replace(/\/+$/, "").startsWith("/infositemrsm/api/")) {
       const origin = request.get("origin");
       const allowedOrigins = new Set([
@@ -97,6 +122,7 @@ app.use(
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
 app.use("/api/site-config", express.json({ limit: "64kb", strict: true }));
+app.use("/mosqueinfosite/api", express.json({ limit: "64kb", strict: true }));
 app.use(express.json()); //Parse JSON bodies
 app.use(express.urlencoded({ extended: false }));
 app.use(ga4RequestMiddleware);
@@ -153,7 +179,7 @@ app.get("/api/version", function (req, res) {
 app.use(paywall);
 
 app.use((req, res, next) => {
-  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/");
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") || req.path.startsWith("/mosqueinfosite/api/");
   if (!isInfoSiteRequest) {
     console.log(`Client's IP: ${req.ip}`);
   }
@@ -163,7 +189,7 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   const isQrAGRequest =
     req.path === "/api/artworks" || req.path.startsWith("/api/artworks/");
-  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/");
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") || req.path.startsWith("/mosqueinfosite/api/");
   if (req.method === "PUT" && !isQrAGRequest && !isInfoSiteRequest) {
     void saveIncomingRequest(req).catch((error) => {
       console.warn("Could not persist PUT request payload:", error.message);
@@ -198,6 +224,7 @@ app.use("/api/artworks", createQrAGRouter());
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api/site-config", createMosqueSiteConfigRouter());
 app.use("/infositemrsm/api", createInfositemrsmRouter());
+app.use("/mosqueinfosite/api", createMosqueTenantRouter({ pool: getPool() }));
 app.use("/api", socialCors, socialPostsRouter);
 app.use(
   "/uploads/social",
@@ -256,9 +283,11 @@ console.info("Database tables are ready.");
 await initializeQrAGDatabase();
 console.info("QRAG database tables are ready.");
 
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, '0.0.0.0', async () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);
+  await setup();
+  await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);
+  console.info("Fetched date endpoint successfully.");
 });
 
-console.info("Date endpoint:");
-console.info(await fetch('date'));
+console.info("Date:", await (await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`)).json());

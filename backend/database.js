@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { Pool } from "pg";
+import { initializeMosqueTenants } from "./mosqueinfosite/tenants.js";
 
 const hostedSecretsFile = "/etc/secrets/.env";
 const standardSecretsFile = fileURLToPath(new URL("./.env", import.meta.url));
@@ -208,6 +209,7 @@ export async function initializeDatabase() {
   await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmControlPlaneMigrationFile, "utf8"));
+  await initializeMosqueTenants(db);
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS json_documents (

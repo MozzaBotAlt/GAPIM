@@ -9,7 +9,7 @@ if (!Number.isSafeInteger(MAX_FILE_SIZE) || MAX_FILE_SIZE < 1) {
 const MAX_TITLE_LENGTH = 160
 const MAX_DESCRIPTION_LENGTH = 5000
 const allowedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, artist, year, medium, image_url, image_public_id, accent, created_at, updated_at'
+const artworkFields = 'qr_id, barcode_id::text AS barcode_id, title, description, artist, year, medium, image_url, image_public_id, accent, tour_order, created_at, updated_at'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -111,7 +111,7 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
       }
 
       const result = await pool.query(
-        `SELECT ${artworkFields} FROM artworks ORDER BY created_at DESC LIMIT 200`,
+        `SELECT ${artworkFields} FROM artworks ORDER BY tour_order ASC NULLS LAST, created_at DESC LIMIT 200`,
       )
       return response.json(result.rows)
     } catch (error) {
@@ -164,16 +164,24 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
     const file = request.file
     const hasTitle = Object.prototype.hasOwnProperty.call(body, 'title')
     const hasDescription = Object.prototype.hasOwnProperty.call(body, 'description')
+    const hasTourOrder = Object.prototype.hasOwnProperty.call(body, 'tour_order')
 
     if (!artworkId) return response.status(400).json({ error: 'A valid artwork ID is required in the id query parameter.' })
-    if (!hasTitle && !hasDescription && !file) {
-      return response.status(400).json({ error: 'Provide a title, description, or replacement image to update.' })
+    if (!hasTitle && !hasDescription && !hasTourOrder && !file) {
+      return response.status(400).json({ error: 'Provide a title, description, tour order, or replacement image to update.' })
     }
     if (hasTitle && (typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > MAX_TITLE_LENGTH)) {
       return response.status(400).json({ error: 'Title must be non-empty and 160 characters or fewer.' })
     }
     if (hasDescription && (typeof body.description !== 'string' || body.description.trim().length > MAX_DESCRIPTION_LENGTH)) {
       return response.status(400).json({ error: 'Description must be text and 5000 characters or fewer.' })
+    }
+    const tourOrder = body.tour_order === '' || body.tour_order === null ? null : Number(body.tour_order)
+    if (hasTourOrder && body.tour_order !== '' && body.tour_order !== null && (
+      !['string', 'number'].includes(typeof body.tour_order) ||
+      !/^\d+$/.test(String(body.tour_order)) || !Number.isSafeInteger(tourOrder) || tourOrder < 1 || tourOrder > 2147483647
+    )) {
+      return response.status(400).json({ error: 'Tour order must be a positive whole number or blank.' })
     }
     if (file && !cloudinary) {
       return response.status(503).json({ error: 'Artwork image hosting is not configured.' })
@@ -204,6 +212,10 @@ function createArtworkRouter({ pool, cloudinary, adminApiToken = process.env.ADM
       if (hasDescription) {
         values.push(body.description.trim())
         assignments.push(`description = $${values.length}`)
+      }
+      if (hasTourOrder) {
+        values.push(tourOrder)
+        assignments.push(`tour_order = $${values.length}`)
       }
       if (hostedImage) {
         values.push(hostedImage.secure_url)

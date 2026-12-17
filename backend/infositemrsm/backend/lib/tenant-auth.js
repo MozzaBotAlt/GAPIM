@@ -1,6 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose';
 
-const TOKEN_ISSUER = 'infositemrsm';
 const TOKEN_LIFETIME = '30d';
 
 function signingKey() {
@@ -11,68 +10,67 @@ function signingKey() {
   return new TextEncoder().encode(secret);
 }
 
-export async function createTenantToken(clientKey, folderPath, tokenVersion = 1) {
-  return createRoleToken({ clientKey, folderPath, role: 'display', tokenVersion });
-}
-
-export async function createManagerToken(clientKey, folderPath, tokenVersion) {
-  return createRoleToken({ clientKey, folderPath, role: 'manager', tokenVersion });
-}
-
-export async function createOwnerToken(tokenVersion) {
-  return new SignJWT({ role: 'owner', tokenVersion })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuer(TOKEN_ISSUER)
-    .setIssuedAt()
-    .setExpirationTime(TOKEN_LIFETIME)
-    .sign(signingKey());
-}
-
-async function createRoleToken(claims) {
-  return new SignJWT(claims)
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuer(TOKEN_ISSUER)
-    .setIssuedAt()
-    .setExpirationTime(TOKEN_LIFETIME)
-    .sign(signingKey());
-}
-
-export async function verifyTenantToken(token) {
-  if (!token) {
-    throw new Error('Missing bearer token.');
+export function createTokenService(issuer) {
+  async function createRoleToken(claims) {
+    return new SignJWT(claims)
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(issuer)
+      .setIssuedAt()
+      .setExpirationTime(TOKEN_LIFETIME)
+      .sign(signingKey());
   }
-  const { payload } = await jwtVerify(token, signingKey(), {
-    algorithms: ['HS256'],
-    issuer: TOKEN_ISSUER
-  });
-  const role = payload.role;
-  if (
-    typeof payload.clientKey !== 'string' ||
-    typeof payload.folderPath !== 'string' ||
-    payload.folderPath !== `/clients/${payload.clientKey}/` ||
-    !['display', 'manager'].includes(role) ||
-    !Number.isInteger(payload.tokenVersion)
-  ) {
-    throw new Error('Invalid tenant claims.');
+
+  async function createTenantToken(clientKey, folderPath, tokenVersion = 1) {
+    return createRoleToken({ clientKey, folderPath, role: 'display', tokenVersion });
   }
-  return {
-    clientKey: payload.clientKey,
-    folderPath: payload.folderPath,
-    role,
-    tokenVersion: payload.tokenVersion
-  };
+
+  async function createManagerToken(clientKey, folderPath, tokenVersion) {
+    return createRoleToken({ clientKey, folderPath, role: 'manager', tokenVersion });
+  }
+
+  async function createOwnerToken(tokenVersion) {
+    return createRoleToken({ role: 'owner', tokenVersion });
+  }
+
+  async function verifyTenantToken(token) {
+    if (!token) throw new Error('Missing bearer token.');
+    const { payload } = await jwtVerify(token, signingKey(), {
+      algorithms: ['HS256'],
+      issuer
+    });
+    const role = payload.role;
+    if (
+      typeof payload.clientKey !== 'string' ||
+      typeof payload.folderPath !== 'string' ||
+      payload.folderPath !== `/clients/${payload.clientKey}/` ||
+      !['display', 'manager'].includes(role) ||
+      !Number.isInteger(payload.tokenVersion)
+    ) {
+      throw new Error('Invalid tenant claims.');
+    }
+    return {
+      clientKey: payload.clientKey,
+      folderPath: payload.folderPath,
+      role,
+      tokenVersion: payload.tokenVersion
+    };
+  }
+
+  async function verifyOwnerToken(token) {
+    if (!token) throw new Error('Missing bearer token.');
+    const { payload } = await jwtVerify(token, signingKey(), {
+      algorithms: ['HS256'],
+      issuer
+    });
+    if (payload.role !== 'owner' || !Number.isInteger(payload.tokenVersion)) {
+      throw new Error('Invalid owner claims.');
+    }
+    return { role: 'owner', tokenVersion: payload.tokenVersion };
+  }
+
+  return { createTenantToken, createManagerToken, createOwnerToken, verifyTenantToken, verifyOwnerToken };
 }
 
-export async function verifyOwnerToken(token) {
-  if (!token) {
-    throw new Error('Missing bearer token.');
-  }
-  const { payload } = await jwtVerify(token, signingKey(), {
-    algorithms: ['HS256'],
-    issuer: TOKEN_ISSUER
-  });
-  if (payload.role !== 'owner' || !Number.isInteger(payload.tokenVersion)) {
-    throw new Error('Invalid owner claims.');
-  }
-  return { role: 'owner', tokenVersion: payload.tokenVersion };
-}
+export const {
+  createTenantToken, createManagerToken, createOwnerToken, verifyTenantToken, verifyOwnerToken,
+} = createTokenService('infositemrsm');

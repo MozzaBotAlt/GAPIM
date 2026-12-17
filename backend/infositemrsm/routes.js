@@ -3,23 +3,17 @@ import bcrypt from "bcryptjs";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import getPool from "../database.js";
-import {
-  createManagerToken,
-  createOwnerToken,
-  createTenantToken,
-  verifyOwnerToken,
-  verifyTenantToken,
-} from "./backend/lib/tenant-auth.js";
+import * as defaultAuth from "./backend/lib/tenant-auth.js";
 
 const emptyFeed = { slides: [], events: [], settings: {} };
 const codeCost = 12;
 
-function applyCors(request, response, next) {
+function applyCors(request, response, next, origins) {
   response.setHeader("Cache-Control", "no-store");
   const origin = request.get("origin");
   const allowedOrigins = new Set([
-    "https://infositemrsm.vercel.app",
-    ...(process.env.FRONTEND_ORIGINS || "")
+    ...origins.defaults,
+    ...(process.env[origins.environment] || "")
       .split(",")
       .map((item) => item.trim().replace(/\/+$/, ""))
       .filter(Boolean),
@@ -98,10 +92,10 @@ async function recordAudit(client, {
   );
 }
 
-async function loadTenant(request, response, pool, allowedRoles) {
+async function loadTenant(request, response, pool, allowedRoles, auth) {
   let tenant;
   try {
-    tenant = await verifyTenantToken(readBearerToken(request));
+    tenant = await auth.verifyTenantToken(readBearerToken(request));
   } catch {
     response.status(401).json({ error: "Invalid or expired token." });
     return null;
@@ -136,10 +130,10 @@ async function loadTenant(request, response, pool, allowedRoles) {
   }
 }
 
-async function loadOwner(request, response, pool) {
+async function loadOwner(request, response, pool, auth) {
   let owner;
   try {
-    owner = await verifyOwnerToken(readBearerToken(request));
+    owner = await auth.verifyOwnerToken(readBearerToken(request));
   } catch {
     response.status(401).json({ error: "Invalid or expired owner session." });
     return null;
@@ -163,7 +157,11 @@ async function loadOwner(request, response, pool) {
   }
 }
 
-export function createInfositemrsmRouter({ pool = getPool() } = {}) {
+export function createInfositemrsmRouter({
+  pool = getPool(), auth = defaultAuth, defaultFeed = emptyFeed,
+  validateFeed = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value)),
+  origins = { defaults: ["https://infositemrsm.vercel.app"], environment: "FRONTEND_ORIGINS" },
+} = {}) {
   const router = express.Router();
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -172,7 +170,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
     legacyHeaders: false,
     message: { error: "Too many sign-in attempts. Try again later." },
   });
-  router.use(applyCors);
+  router.use((request, response, next) => applyCors(request, response, next, origins));
 
   router.post("/auth-code", loginLimiter, async (request, response) => {
     try {
@@ -200,7 +198,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
         return;
       }
 
-      const token = await createTenantToken(
+      const token = await auth.createTenantToken(
         matchedClient.client_key,
         matchedClient.folder_path,
         matchedClient.token_version,
@@ -242,7 +240,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
         return;
       }
 
-      const token = await createManagerToken(
+      const token = await auth.createManagerToken(
         matchedClient.client_key,
         matchedClient.folder_path,
         matchedClient.token_version,
@@ -287,7 +285,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
         return;
       }
 
-      const token = await createOwnerToken(ownerCredentials.token_version);
+      const token = await auth.createOwnerToken(ownerCredentials.token_version);
       await withTransaction(pool, (client) => recordAudit(client, {
         actorType: "owner",
         action: "owner_signed_in",
@@ -300,7 +298,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.get("/session", async (request, response) => {
-    const tenant = await loadTenant(request, response, pool, ["display", "manager"]);
+    const tenant = await loadTenant(request, response, pool, ["display", "manager"], auth);
     if (tenant) {
       response.json({
         clientKey: tenant.clientKey,
@@ -318,7 +316,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
     }
 
     const allowedRoles = request.method === "GET" ? ["display", "manager"] : ["manager"];
-    const tenant = await loadTenant(request, response, pool, allowedRoles);
+    const tenant = await loadTenant(request, response, pool, allowedRoles, auth);
     if (!tenant) return;
 
     if (request.method === "GET") {
@@ -327,7 +325,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
           "SELECT payload FROM client_content WHERE client_key = $1",
           [tenant.clientKey],
         );
-        response.json(rows[0]?.payload || emptyFeed);
+        response.json(rows[0]?.payload || defaultFeed);
       } catch (error) {
         console.error("Tenant feed request failed.", error);
         response.status(500).json({ error: "Feed storage is temporarily unavailable." });
@@ -336,8 +334,8 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
     }
 
     const payload = request.body;
-    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-      response.status(400).json({ error: "Feed must be a JSON object." });
+    if (!validateFeed(payload)) {
+      response.status(400).json({ error: "Invalid feed." });
       return;
     }
 
@@ -366,7 +364,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.post("/heartbeat", async (request, response) => {
-    const tenant = await loadTenant(request, response, pool, ["display"]);
+    const tenant = await loadTenant(request, response, pool, ["display"], auth);
     if (!tenant) return;
 
     const deviceId = typeof request.body?.deviceId === "string"
@@ -397,7 +395,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.get("/admin/clients", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     try {
       const { rows } = await pool.query(
         `SELECT client_apps.client_key, client_apps.folder_path, client_apps.status,
@@ -418,7 +416,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.post("/admin/clients", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     const clientKey = typeof request.body?.clientKey === "string"
       ? request.body.clientKey.trim().toLowerCase()
       : "";
@@ -439,7 +437,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
         );
         await client.query(
           "INSERT INTO client_content (client_key, payload) VALUES ($1, $2::jsonb)",
-          [clientKey, JSON.stringify(emptyFeed)],
+          [clientKey, JSON.stringify(defaultFeed)],
         );
         await recordAudit(client, {
           actorType: "owner",
@@ -463,7 +461,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.put("/admin/clients/:clientKey/access-code", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     const clientKey = request.params.clientKey;
     const accessCode = createAccessCode();
     try {
@@ -495,7 +493,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.put("/admin/clients/:clientKey/status", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     const clientKey = request.params.clientKey;
     const status = request.body?.status;
     if (!["active", "suspended", "terminated"].includes(status)) {
@@ -532,7 +530,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.delete("/admin/clients/:clientKey", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     const clientKey = request.params.clientKey;
     if (request.body?.confirmClientKey !== clientKey) {
       response.status(400).json({ error: "Confirm permanent deletion by entering the exact client key." });
@@ -566,7 +564,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.put("/admin/master-code", async (request, response) => {
-    const owner = await loadOwner(request, response, pool);
+    const owner = await loadOwner(request, response, pool, auth);
     if (!owner) return;
     const accessCode = createAccessCode();
     try {
@@ -591,7 +589,7 @@ export function createInfositemrsmRouter({ pool = getPool() } = {}) {
   });
 
   router.get("/admin/audit", async (request, response) => {
-    if (!(await loadOwner(request, response, pool))) return;
+    if (!(await loadOwner(request, response, pool, auth))) return;
     const rawLimit = request.query.limit;
     const limit = rawLimit === undefined ? 50 : Number(rawLimit);
     const rawBefore = request.query.before;

@@ -42,5 +42,7 @@ test('tenant token rejects a folder that does not match its client key', async (
 
 test('tenant token rejects an invalid signature', async () => {
   const token = await createTenantToken('lgk', '/clients/lgk/');
-  await assert.rejects(verifyTenantToken(`${token.slice(0, -1)}x`));
+  const [header, payload, signature] = token.split('.');
+  const altered = `${signature[0] === 'A' ? 'B' : 'A'}${signature.slice(1)}`;
+  await assert.rejects(verifyTenantToken(`${header}.${payload}.${altered}`));
 });
