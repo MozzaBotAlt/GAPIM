@@ -17,6 +17,12 @@ const infositemrsmMigrationFile = fileURLToPath(
     import.meta.url,
   ),
 );
+const infositemrsmControlPlaneMigrationFile = fileURLToPath(
+  new URL(
+    "./infositemrsm/backend/db/migrations/002_control_plane.sql",
+    import.meta.url,
+  ),
+);
 const defaultInfositeSettings = {
   slides: [],
   announcements: [],
@@ -201,6 +207,7 @@ export async function initializeDatabase() {
 
   await db.query(readFileSync(gradeThresholdsMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
+  await db.query(readFileSync(infositemrsmControlPlaneMigrationFile, "utf8"));
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS json_documents (

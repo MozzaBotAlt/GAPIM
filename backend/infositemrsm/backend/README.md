@@ -1,17 +1,15 @@
 # Backend starter
 
-This folder contains the tenant API contract and standalone Vercel handlers for
-the static signage frontend. It uses Neon Postgres, Node.js, `pg`, bcrypt, and
-HS256 JWTs. The GAPIM deployment runs on Render using the existing Express
-server, not these Vercel handlers.
+This folder contains the API contract, schema, and bootstrap scripts for the
+static signage frontend. It uses PostgreSQL, Node.js, `pg`, bcrypt, and HS256
+JWTs. The GAPIM deployment runs on Render using the existing Express routes;
+the standalone Vercel handlers are only a local-development contract.
 
 For the GAPIM deployment on Render, the existing Express server mounts the
-tenant-authenticated routes from `../routes.js` under
-`/infositemrsm/api/auth-code`, `/infositemrsm/api/session`, and
-`/infositemrsm/api/data`. The legacy `/infositemrsm/lgk` routes remain in
-`../lgk/script.js` but are not registered. The parent backend initializes the
-tenant schema on startup. Configure `DATABASE_URL`, `JWT_SECRET` (at least 32
-characters), and `FRONTEND_ORIGINS` on the Render service.
+tenant and owner routes from `../routes.js` under `/infositemrsm/api/`. The
+parent backend applies both migrations on startup. Configure `DATABASE_URL`,
+`JWT_SECRET` (at least 32 characters), and `FRONTEND_ORIGINS` on the Render
+service.
 
 ## Configure and provision
 
@@ -22,35 +20,47 @@ Configure these variables on the existing GAPIM Render service:
 - `FRONTEND_ORIGINS` — comma-separated exact frontend origins, including
   `https://infositemrsm.vercel.app` and any local development origin.
 
-The server creates the tenant schema during startup. The frontend's public
+The server creates the tenant and control-plane schemas during startup. The frontend's public
 `api-config.js` should contain:
 
 ```js
 window.SIGNAGE_API_BASE = 'https://gapim.onrender.com/infositemrsm/';
 ```
 
-To provision a client, run
-`node scripts/provision-client.mjs lgk /clients/lgk/` from this folder. Run
-the printed `INSERT` statement against the PostgreSQL database configured in
-Render, then securely share the one-time access code with the display operator.
-The database receives bcrypt hashes; do not put the code or database
-credentials in frontend files.
+After the control-plane migration is deployed, run
+`node scripts/provision-owner.mjs` once from this folder. Execute the printed
+`INSERT` statement against the Render PostgreSQL database, then securely save
+the one-time owner master code. Use `/control/` for subsequent master-code
+rotations.
 
-The frontend API uses the following routes:
+To provision a client outside the owner console, run
+`node scripts/provision-client.mjs lgk /clients/lgk/` and execute its printed
+`INSERT`. The database receives bcrypt hashes; never put plaintext codes or
+database credentials in frontend files.
+
+The integrated production API provides:
 
 - `POST /infositemrsm/api/auth-code` — `{ "code": "..." }` returns
-  `{ clientKey, folderPath, token }`; returns 401 for a wrong code.
-- `GET /infositemrsm/api/session` — validates a bearer token and confirms the
-  tenant remains present in `client_apps`.
+  a display-only `{ clientKey, folderPath, token }`.
+- `POST /infositemrsm/api/manager/auth-code` — returns a tenant-scoped
+  content-manager token using that tenant's client code.
+- `POST /infositemrsm/api/admin/auth-code` — returns an owner token using the
+  separate owner master code.
+- `GET /infositemrsm/api/session` — validates tenant status and token version.
 - `GET /infositemrsm/api/data` — returns the authenticated tenant's feed.
-- `PUT /infositemrsm/api/data` (or `POST`) — replaces the authenticated
-  tenant's JSON feed.
+- `PUT` or `POST /infositemrsm/api/data` — replaces the authenticated
+  manager's tenant feed; display tokens are read-only.
+- `POST /infositemrsm/api/heartbeat` — records an anonymous display heartbeat.
+- `/infositemrsm/api/admin/*` — owner-only registration, client listing,
+  code rotation, suspension/restoration/termination, confirmed deletion,
+  master-code rotation, and audit history.
 
-All browser requests use `Authorization: Bearer <token>`. CORS allows only
-origins listed in `FRONTEND_ORIGINS`; no cookie or database credential is sent
-to the frontend. The feed table stores one JSON document per tenant, matching
-the current MRSM editor's existing read/write contract. Every query is scoped
-using the client key verified from the signed token.
+Protected browser requests use `Authorization: Bearer <token>`. Sign-in
+requests send the entered code over HTTPS and do not persist it. CORS allows
+only origins listed in `FRONTEND_ORIGINS`; no cookie or database credential is
+sent to the frontend. The feed table stores one JSON document per tenant,
+matching the current MRSM editor's existing read/write contract. Every query
+is scoped using the client key verified from the signed token.
 
 ## Local testing
 
@@ -71,8 +81,23 @@ base ending in `/infositemrsm/` (for example,
 
 A new tenant database starts with an empty feed; data is not transferred
 automatically from the legacy service. Export the existing JSON feed, provision
-the `mrsm` client, authenticate through the frontend gateway, then submit it to
+the `lgk` client, authenticate through the frontend gateway, then submit it to
 `PUT /infositemrsm/api/data` with the returned bearer token.
+
+## Control plane and telemetry
+
+Migration `002_control_plane.sql` is repeatable and adds token-version
+revocation, lifecycle status, owner credentials, anonymous device heartbeats,
+and append-only audit history. Display codes also sign in tenant managers, who
+can edit only that client's feed. Owner tokens alone can manage client
+lifecycle. Status changes and credential rotations invalidate existing tokens
+immediately.
+
+The owner console reports only the number of random browser-install IDs seen
+within five minutes. It does not store device names, user agents, or IP
+addresses. Audit records omit credentials and feed payloads, survive permanent
+client deletion, and are retained indefinitely. The one-time client and owner
+codes are never stored in plaintext.
 
 ## Tenant and page security
 
@@ -84,6 +109,6 @@ The static frontend guard is only a usability check and cannot make static
 folders private. The API does enforce tenant isolation. If client HTML/CSS/JS
 must also be inaccessible by direct URL, deliver those files through an
 authenticated server-side host or middleware in the frontend deployment.
-`admin_password_hash` is provisioned, but the starter does not yet expose a
-separate admin-password login: existing admin edits require a valid client
-signage token.
+Device heartbeats store only a random browser-install ID and timestamp. The
+owner console displays counts for the last five minutes; device names, user
+agents, and IP addresses are not included in telemetry or audit records.

@@ -16,12 +16,15 @@ export default async function handler(request, response) {
     }
 
     const { rows } = await pool.query(
-      'SELECT client_key, folder_path, access_code FROM client_apps'
+      `SELECT client_key, folder_path, access_code, token_version
+       FROM client_apps
+       WHERE status = 'active'`
     );
     let matchedClient = null;
     for (const client of rows) {
       if (await bcrypt.compare(code, client.access_code)) {
         matchedClient = client;
+        break;
       }
     }
 
@@ -30,7 +33,11 @@ export default async function handler(request, response) {
       return;
     }
 
-    const token = await createTenantToken(matchedClient.client_key, matchedClient.folder_path);
+    const token = await createTenantToken(
+      matchedClient.client_key,
+      matchedClient.folder_path,
+      matchedClient.token_version
+    );
     sendJson(response, 200, {
       clientKey: matchedClient.client_key,
       folderPath: matchedClient.folder_path,

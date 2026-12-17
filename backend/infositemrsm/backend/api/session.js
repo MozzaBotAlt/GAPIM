@@ -15,15 +15,22 @@ export default async function handler(request, response) {
   }
 
   try {
-    const { rowCount } = await pool.query(
-      'SELECT 1 FROM client_apps WHERE client_key = $1 AND folder_path = $2',
+    const { rows } = await pool.query(
+      `SELECT status, token_version
+       FROM client_apps
+       WHERE client_key = $1 AND folder_path = $2`,
       [tenant.clientKey, tenant.folderPath]
     );
-    if (!rowCount) {
-      sendJson(response, 401, { error: 'Tenant is no longer active.' });
+    const current = rows[0];
+    if (!current || current.status !== 'active' || current.token_version !== tenant.tokenVersion) {
+      sendJson(response, 401, { error: 'Tenant session is no longer active.' });
       return;
     }
-    sendJson(response, 200, tenant);
+    sendJson(response, 200, {
+      clientKey: tenant.clientKey,
+      folderPath: tenant.folderPath,
+      role: tenant.role
+    });
   } catch (error) {
     console.error('Session validation failed.', error);
     sendJson(response, 500, { error: 'Session validation is temporarily unavailable.' });

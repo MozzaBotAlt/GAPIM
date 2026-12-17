@@ -60,23 +60,19 @@ app.disable("x-powered-by"); //Disabling fingerprinting
 //Keep the tenant API limited to the configured signage frontend origins.
 app.use(
   cors((request, callback) => {
-    if (
-      [
-        "/infositemrsm/api/auth-code",
-        "/infositemrsm/api/session",
-        "/infositemrsm/api/data",
-      ].includes(
-        request.path.replace(/\/+$/, ""),
-      )
-    ) {
+    if (request.path.replace(/\/+$/, "").startsWith("/infositemrsm/api/")) {
       const origin = request.get("origin");
-      const allowedOrigins = (process.env.FRONTEND_ORIGINS || "")
+      const allowedOrigins = new Set([
+        "https://infositemrsm.vercel.app",
+        ...(process.env.FRONTEND_ORIGINS || "")
         .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
+        .map((item) => item.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
+      ]);
+      const normalizedOrigin = origin?.replace(/\/+$/, "");
       callback(null, {
-        origin: origin && allowedOrigins.includes(origin) ? origin : false,
-        methods: ["GET", "POST", "PUT", "OPTIONS"],
+        origin: normalizedOrigin && allowedOrigins.has(normalizedOrigin) ? origin : false,
+        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Authorization", "Content-Type", "Accept"],
         preflightContinue: true,
       });
@@ -146,14 +142,18 @@ app.get("/api/version", function (req, res) {
 app.use(paywall);
 
 app.use((req, res, next) => {
-  console.log(`Client's IP: ${req.ip}`);
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/");
+  if (!isInfoSiteRequest) {
+    console.log(`Client's IP: ${req.ip}`);
+  }
   next();
 });
 
 app.use((req, res, next) => {
   const isQrAGRequest =
     req.path === "/api/artworks" || req.path.startsWith("/api/artworks/");
-  if (req.method === "PUT" && !isQrAGRequest) {
+  const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/");
+  if (req.method === "PUT" && !isQrAGRequest && !isInfoSiteRequest) {
     void saveIncomingRequest(req).catch((error) => {
       console.warn("Could not persist PUT request payload:", error.message);
     });
@@ -248,3 +248,6 @@ console.info("QRAG database tables are ready.");
 app.listen(PORT, '0.0.0.0', () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);
 });
+
+console.info("Date endpoint:");
+console.info(await fetch('date'));
