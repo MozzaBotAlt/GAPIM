@@ -61,3 +61,19 @@ CREATE TRIGGER artworks_updated_at_trigger
 BEFORE UPDATE ON artworks
 FOR EACH ROW
 EXECUTE FUNCTION set_artworks_updated_at();
+
+CREATE TABLE IF NOT EXISTS qrag_admin_credentials (
+  singleton BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+  password_hash TEXT NOT NULL,
+  token_version INTEGER NOT NULL DEFAULT 1,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS qrag_admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  token_version INTEGER NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS qrag_admin_sessions_expires_at_idx
+  ON qrag_admin_sessions (expires_at);

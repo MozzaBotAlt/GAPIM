@@ -31,6 +31,8 @@ URL to API is as listed below:
 ### Hmm
 Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The integrated API allows cross-origin requests from any origin without cookie credentials. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
+The server initializes its database schemas once before listening. If Render returns a 503 with `x-render-routing: hibernate-wake-error`, the request did not reach Express, so the response cannot include its CORS headers. Check the Render service status and startup logs, including database connectivity and migration errors, then redeploy or restart the service.
+
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
 
@@ -40,6 +42,19 @@ The QRAG artwork API is mounted at `/api/artworks`:
 - `PUT /api/artworks?id=<id>` - Update artwork details including `artist`, `student_class`, `student_batch`, `title`, `description`, `tour_order`, or `image` using JSON or `multipart/form-data`. Empty student fields clear their values. `tour_order` is a positive integer, or an empty string or null to clear it. Requires the `x-admin-token` header.
 
 Artwork responses contain `qr_id`, `barcode_id`, `title`, `description`, `artist`, `student_class`, `student_batch`, `year`, `medium`, `image_url`, `image_public_id`, `accent`, `tour_order`, `created_at`, and `updated_at`. Titles are limited to 160 characters, descriptions to 5,000 characters, and images to 10 MB by default (JPEG, PNG, or WebP); `MAX_UPLOAD_BYTES` can change the upload limit. PostgreSQL is required. Image creation and replacement also require Cloudinary credentials via `CLOUDINARY_URL` or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; `CLOUDINARY_FOLDER` optionally selects the upload folder. Configure a random `ADMIN_API_TOKEN` of at least 32 bytes for update access. The database schema is initialized during backend startup and upgrades existing artwork tables without removing legacy IDs.
+
+QRAG admin authentication uses `POST /api/qrag/admin/session` to exchange the dedicated password for an eight-hour bearer session, `GET` and `DELETE` on that path to validate or revoke it, and authenticated `PUT /api/qrag/admin/password` to change the password and revoke all sessions. Credentials are bcrypt-hashed, session tokens are stored as hashes, and login/password-change attempts are rate-limited. QRAG's frontend keeps the bearer token in an HTTP-only cookie and proxies these requests. Password endpoints are excluded from request-body persistence and analytics.
+
+After startup has created the QRAG tables in the configured Neon database, initialize the password from a secure shell in `backend`:
+
+```bash
+read -rs QRAG_ADMIN_PASSWORD
+export QRAG_ADMIN_PASSWORD
+node qrag/provision-admin.js
+unset QRAG_ADMIN_PASSWORD
+```
+
+The password must contain at least 12 characters and at most 72 UTF-8 bytes. `read` does not echo it. The command refuses to overwrite existing credentials; use `node qrag/provision-admin.js --reset` only for recovery, which also revokes existing sessions. Never commit or expose the password or database URL.
 
 ### MyPNG calculator API
 - `GET /api/grade-thresholds` - Return saved grade thresholds and their `updatedAt` time.

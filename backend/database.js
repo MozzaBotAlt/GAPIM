@@ -176,8 +176,7 @@ function getJsonColumnValue(data, key) {
   return JSON.stringify(data[key]);
 }
 
-export async function initializeDatabase() {
-  const db = getPool();
+export async function initializeDatabase(db = getPool()) {
   if (!db) {
     return false;
   }
@@ -222,6 +221,8 @@ export async function initializeDatabase() {
   await db.query(readFileSync(infositemrsmMigrationFile, "utf8"));
   await db.query(readFileSync(infositemrsmControlPlaneMigrationFile, "utf8"));
   await initializeMosqueTenants(db);
+  await db.query(readFileSync(mrsmComplaintMigrationFile, "utf8"));
+  await db.query(readFileSync(mrsmComplaintAppendOnlyMigrationFile, "utf8"));
 
   await db.query(`
     CREATE TABLE IF NOT EXISTS json_documents (

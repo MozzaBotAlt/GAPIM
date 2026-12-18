@@ -21,6 +21,8 @@ import apiRouter from "./routes/api.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createInfositemrsmRouter } from "./infositemrsm/routes.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
+import { getQrAGPool } from "./qrag/database.js";
+import { createAdminAuthRouter } from "./qrag/admin-auth.js";
 import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
@@ -59,19 +61,6 @@ const limiter = rateLimit({
 app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
 app.disable("x-powered-by"); //Disabling fingerprinting
 
-async function setup() {
-  console.log("Running startup script...");
-  await initializeDatabase();
-  await initializeQrAGDatabase();
-  console.log("Database initialization completed.");
-  console.log("Running additional startup tasks if any...");
-}
-setup().then(() => {
-  console.log("Startup script completed successfully.");
-}).catch((error) => {
-  console.error("Error running startup script:", error);
-});
-
 app.use(cors(createCorsOptions()));
 
 app.use(limiter); //Apply rate limiter to all requests
@@ -80,7 +69,10 @@ app.use("/api/site-config", express.json({ limit: "64kb", strict: true }));
 app.use("/mosqueinfosite/api", express.json({ limit: "64kb", strict: true }));
 app.use(express.json()); //Parse JSON bodies
 app.use(express.urlencoded({ extended: false }));
-app.use(ga4RequestMiddleware);
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api/qrag/admin/")) return next();
+  return ga4RequestMiddleware(req, res, next);
+});
 
 // Protected routes using Firebase Auth, Firestore, FCM, and GA4.
 app.post("/api/activity", verifyFirebaseToken, async (req, res) => {
@@ -145,7 +137,8 @@ app.use((req, res, next) => {
 
 app.use((req, res, next) => {
   const isQrAGRequest =
-    req.path === "/api/artworks" || req.path.startsWith("/api/artworks/");
+    req.path === "/api/artworks" || req.path.startsWith("/api/artworks/") ||
+    req.path.startsWith("/api/qrag/admin/");
   const isInfoSiteRequest = req.path.startsWith("/infositemrsm/api/") ||
     req.path.startsWith("/mosqueinfosite/api/") ||
     req.path.startsWith("/mrsmcomplaints/api/");
@@ -180,6 +173,7 @@ app.get("/health", async (_req, res) => {
 
 // Use API router
 app.use("/api/artworks", createQrAGRouter());
+app.use("/api/qrag/admin", createAdminAuthRouter({ pool: getQrAGPool() }));
 app.use("/api/grade-thresholds", createGradeThresholdRouter({ pool: getPool() }));
 app.use("/api/site-config", createMosqueSiteConfigRouter());
 app.use("/infositemrsm/api", createInfositemrsmRouter());
@@ -248,7 +242,6 @@ console.info("QRAG database tables are ready.");
 
 app.listen(PORT, '0.0.0.0', async () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);
-  await setup();
   try {
     await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);
     console.info("Fetched date endpoint successfully.");
