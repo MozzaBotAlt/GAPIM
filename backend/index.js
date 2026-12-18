@@ -78,7 +78,7 @@ app.use(
     if (request.path.replace(/\/+$/, "").startsWith("/mrsmcomplaints/api/")) {
       const origin = request.get("origin");
       const allowedOrigins = new Set([
-        "https://sk-mrsm.vercel.app",
+        "https://sa-mrsm.vercel.app",
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         ...(process.env.MRSM_COMPLAINT_FRONTEND_ORIGINS || "")

@@ -8,8 +8,7 @@ const ALLOWED_ORIGINS = [
   "https://qrag.vercel.app/",
   "https://my-png-calc.vercel.app/",
   "http://localhost:8080",
-  "https://sa-mrsm.vercel.app/",
-  "*"
+  "https://sa-mrsm.vercel.app/"
 ];
 
 export function createCorsOptions() {
