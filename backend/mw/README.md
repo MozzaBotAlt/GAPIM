@@ -13,7 +13,6 @@ Set these backend environment variables:
 - `INSTAGRAM_ACCESS_TOKEN`: a long-lived token with permission to read account media.
 - `SOCIAL_SYNC_TOKEN`: a random secret used only by the sync caller.
 - `SOCIAL_STORAGE_DIR`: persistent storage for `posts.json` and cached images. It defaults to `storage/social` under the backend working directory.
-- `SOCIAL_FRONTEND_ORIGINS`: comma-separated exact origins allowed by the social routes; defaults to `https://mozzabot.vercel.app`.
 - `PUBLIC_API_ORIGIN`: public GAPIM origin used in image URLs; defaults to `https://gapim.onrender.com`.
 
 Configure a scheduled POST to `/api/admin/sync-social-posts` to refresh the cache. Do not expose the Graph API token or sync token to browser code.

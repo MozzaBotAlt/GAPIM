@@ -81,6 +81,5 @@ export function createMosqueTenantRouter({ pool }) {
     auth: createTokenService("mosqueinfosite"),
     defaultFeed,
     validateFeed: isValidMosqueFeed,
-    origins: { defaults: [], environment: "MOSQUE_FRONTEND_ORIGINS" },
   });
 }

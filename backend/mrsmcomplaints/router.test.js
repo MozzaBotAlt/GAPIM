@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import bcrypt from "bcryptjs";
 import express from "express";
+import cors from "cors";
+import { createCorsOptions } from "../cors.js";
 import { createComplaintSessionToken } from "./auth.js";
 import { createMrsmComplaintRouter } from "./router.js";
 import {
@@ -72,6 +74,7 @@ class MemoryPool {
 
 async function startServer(pool) {
   const app = express();
+  app.use(cors(createCorsOptions()));
   app.use(express.json());
   app.use("/mrsmcomplaints/api", createMrsmComplaintRouter({ pool }));
   const server = app.listen(0, "127.0.0.1");
@@ -124,7 +127,7 @@ test("complaint validation separates private reporter credentials", () => {
   );
 });
 
-test("public API exposes institutions, blocks origins, and has no delete route", async (t) => {
+test("public API exposes institutions across origins and has no delete route", async (t) => {
   const pool = new MemoryPool();
   await pool.initialize();
   const server = await startServer(pool);
@@ -134,10 +137,27 @@ test("public API exposes institutions, blocks origins, and has no delete route",
   assert.equal(publicResponse.status, 200);
   assert.equal((await publicResponse.json()).institutions[0].slug, "mrsm-example");
 
-  const blocked = await fetch(`${server.base}/institutions`, {
-    headers: { Origin: "https://untrusted.example" },
+  const allowed = await fetch(`${server.base}/institutions`, {
+    headers: { Origin: "https://sa-mrsm.vercel.app" },
   });
-  assert.equal(blocked.status, 403);
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "*");
+
+  const preflight = await fetch(`${server.base}/admin/overview`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://sa-mrsm.vercel.app",
+      "Access-Control-Request-Method": "GET",
+      "Access-Control-Request-Headers": "authorization",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get("access-control-allow-headers"), /authorization/i);
+  const unauthorized = await fetch(`${server.base}/admin/overview`, {
+    headers: { Origin: "https://sa-mrsm.vercel.app", Authorization: "Bearer invalid" },
+  });
+  assert.equal(unauthorized.status, 401);
+  assert.equal(unauthorized.headers.get("access-control-allow-origin"), "*");
 
   const deletion = await fetch(`${server.base}/complaints/MRSM-TEST-1`, {
     method: "DELETE",

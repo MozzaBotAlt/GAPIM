@@ -4,15 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import express from "express";
+import cors from "cors";
+import { createCorsOptions } from "../cors.js";
 
 const originalStorageDir = process.env.SOCIAL_STORAGE_DIR;
 const storageDir = await mkdtemp(path.join(os.tmpdir(), "gapim-mw-test-"));
 process.env.SOCIAL_STORAGE_DIR = storageDir;
 
-const { socialCors, socialImageDirectory, socialPostsRouter } = await import("./router.js");
+const { socialImageDirectory, socialPostsRouter } = await import("./router.js");
 const app = express();
-app.use("/api", socialCors, socialPostsRouter);
-app.use("/uploads/social", socialCors, express.static(socialImageDirectory));
+app.use(cors(createCorsOptions()));
+app.use("/api", socialPostsRouter);
+app.use("/uploads/social", express.static(socialImageDirectory));
 
 test("social API serves fallback posts, images, and protects sync configuration", async (t) => {
   const server = app.listen(0, "127.0.0.1");
@@ -34,7 +37,7 @@ test("social API serves fallback posts, images, and protects sync configuration"
     headers: { Origin: "https://mozzabot.vercel.app" },
   });
   assert.equal(postsResponse.status, 200);
-  assert.equal(postsResponse.headers.get("access-control-allow-origin"), "https://mozzabot.vercel.app");
+  assert.equal(postsResponse.headers.get("access-control-allow-origin"), "*");
   const posts = await postsResponse.json();
   assert.equal(posts.length, 3);
   assert.match(posts[0].imageUrl, /\/uploads\/social\/fallback\.svg$/);

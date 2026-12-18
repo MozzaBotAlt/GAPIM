@@ -10,11 +10,10 @@ Cloudinary dependencies for report/resolution evidence.
 - `JWT_SECRET` or `MRSM_COMPLAINT_JWT_SECRET`, at least 32 characters
 - `CLOUDINARY_URL`, or all of `CLOUDINARY_CLOUD_NAME`,
   `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`
-- `MRSM_COMPLAINT_FRONTEND_ORIGINS` for optional extra exact frontend origins
 - `MRSM_COMPLAINT_MAX_UPLOAD_BYTES`, optional; default 8 MiB
 - `MRSM_COMPLAINT_CLOUDINARY_FOLDER`, optional
 
-The production frontend `https://sk-mrsm.vercel.app` is allowed by default.
+The integrated API allows browser requests from any origin, including `https://sa-mrsm.vercel.app`. Authentication is still required for protected endpoints.
 
 GAPIM startup runs both files in `database/migrations`. To bootstrap admin
 access, run:

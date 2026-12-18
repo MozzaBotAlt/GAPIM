@@ -11,12 +11,6 @@ const graphVersion = process.env.INSTAGRAM_GRAPH_API_VERSION;
 const instagramUserId = process.env.INSTAGRAM_USER_ID;
 const instagramAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
 const syncToken = process.env.SOCIAL_SYNC_TOKEN;
-const allowedOrigins = new Set(
-    (process.env.SOCIAL_FRONTEND_ORIGINS || "https://mozzabot.vercel.app")
-        .split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean)
-);
 
 const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
 <defs><radialGradient id="g" cx="70%" cy="35%" r="75%"><stop stop-color="#234b82"/><stop offset="1" stop-color="#080f1d"/></radialGradient></defs>
@@ -75,25 +69,6 @@ async function ensureStorage() {
 }
 
 await ensureStorage();
-
-export function socialCors(req, res, next) {
-    const origin = req.get("Origin");
-    if (origin && !allowedOrigins.has(origin)) {
-        return res.status(403).send("Origin is not allowed.");
-    }
-
-    if (origin) {
-        res.setHeader("Access-Control-Allow-Origin", origin);
-        res.vary("Origin");
-    }
-    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Accept, Content-Type, Authorization");
-    if (req.method === "OPTIONS") {
-        return res.sendStatus(204);
-    }
-    return next();
-}
 
 function isInstagramPermalink(value) {
     try {

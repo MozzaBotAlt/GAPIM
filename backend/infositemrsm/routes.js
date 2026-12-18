@@ -8,38 +8,6 @@ import * as defaultAuth from "./backend/lib/tenant-auth.js";
 const emptyFeed = { slides: [], events: [], settings: {} };
 const codeCost = 12;
 
-function applyCors(request, response, next, origins) {
-  response.setHeader("Cache-Control", "no-store");
-  const origin = request.get("origin");
-  const allowedOrigins = new Set([
-    ...origins.defaults,
-    ...(process.env[origins.environment] || "")
-      .split(",")
-      .map((item) => item.trim().replace(/\/+$/, ""))
-      .filter(Boolean),
-  ]);
-
-  if (origin && !allowedOrigins.has(origin.replace(/\/+$/, ""))) {
-    response.removeHeader("Access-Control-Allow-Origin");
-    response.status(403).json({ error: "Origin is not allowed." });
-    return false;
-  }
-
-  if (origin) {
-    response.setHeader("Access-Control-Allow-Origin", origin);
-    response.setHeader("Vary", "Origin");
-  }
-  response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept");
-  response.setHeader("Access-Control-Max-Age", "600");
-
-  if (request.method === "OPTIONS") {
-    response.status(204).end();
-    return;
-  }
-  next();
-}
-
 function readBearerToken(request) {
   const match = /^Bearer ([^\s]+)$/i.exec(request.get("authorization") || "");
   return match ? match[1] : null;
@@ -165,7 +133,6 @@ async function loadOwner(request, response, pool, auth) {
 export function createInfositemrsmRouter({
   pool = getPool(), auth = defaultAuth, defaultFeed = emptyFeed,
   validateFeed = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value)),
-  origins = { defaults: ["https://infositemrsm.vercel.app"], environment: "FRONTEND_ORIGINS" },
 } = {}) {
   const router = express.Router();
   const loginLimiter = rateLimit({
@@ -175,7 +142,10 @@ export function createInfositemrsmRouter({
     legacyHeaders: false,
     message: { error: "Too many sign-in attempts. Try again later." },
   });
-  router.use((request, response, next) => applyCors(request, response, next, origins));
+  router.use((_request, response, next) => {
+    response.setHeader("Cache-Control", "no-store");
+    next();
+  });
 
   router.post("/auth-code", loginLimiter, async (request, response) => {
     try {

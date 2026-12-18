@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 import express from "express";
+import cors from "cors";
+import { createCorsOptions } from "../cors.js";
 import test from "node:test";
 import { createInfositemrsmRouter } from "./routes.js";
 
@@ -158,6 +160,7 @@ class MemoryPool {
 
 async function startTestServer(pool) {
   const app = express();
+  app.use(cors(createCorsOptions()));
   app.use(express.json());
   app.use("/infositemrsm/api", createInfositemrsmRouter({ pool }));
   app.use((_request, response) => response.status(404).json({ error: "not_found" }));
@@ -294,7 +297,7 @@ test("display and manager tokens have separate feed permissions and anonymous he
   assert.equal(clients.find((client) => client.client_key === "other").live_devices, 0);
 });
 
-test("tenant API rejects invalid codes, unauthenticated access, blocked origins, and unsupported methods", async (t) => {
+test("tenant API rejects invalid codes, unauthenticated access, and unsupported methods", async (t) => {
   process.env.JWT_SECRET = "test-secret-with-at-least-thirty-two-characters";
   process.env.FRONTEND_ORIGINS = "https://infositemrsm.vercel.app/";
   const pool = new MemoryPool([{
@@ -319,8 +322,8 @@ test("tenant API rejects invalid codes, unauthenticated access, blocked origins,
   const blockedOriginResponse = await fetch(endpoint(server, "data"), {
     headers: { Origin: "https://untrusted.example" },
   });
-  assert.equal(blockedOriginResponse.status, 403);
-  assert.equal(blockedOriginResponse.headers.get("access-control-allow-origin"), null);
+  assert.equal(blockedOriginResponse.status, 401);
+  assert.equal(blockedOriginResponse.headers.get("access-control-allow-origin"), "*");
 
   const optionsResponse = await fetch(endpoint(server, "admin/clients"), {
     method: "OPTIONS",
@@ -329,7 +332,7 @@ test("tenant API rejects invalid codes, unauthenticated access, blocked origins,
   assert.equal(optionsResponse.status, 204);
   assert.equal(
     optionsResponse.headers.get("access-control-allow-origin"),
-    "https://infositemrsm.vercel.app",
+    "*",
   );
   assert.match(optionsResponse.headers.get("access-control-allow-methods"), /DELETE/);
 

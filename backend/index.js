@@ -21,13 +21,13 @@ import apiRouter from "./routes/api.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
 import { createInfositemrsmRouter } from "./infositemrsm/routes.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
-import { createCorsOptions } from "./cors2.js";
+import { createCorsOptions } from "./cors.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 import { createMosqueTenantRouter } from "./mosqueinfosite/tenants.js";
 import { createMrsmComplaintsRouter } from "./mrsmcomplaints/index.js";
 import lvmRouter from "./lvm/router.js";
-import { socialCors, socialImageDirectory, socialPostsRouter } from "./mw/router.js";
+import { socialImageDirectory, socialPostsRouter } from "./mw/router.js";
 
 //Google
 import { ga4RequestMiddleware, getGaClientId } from "./ga4.js";
@@ -72,78 +72,7 @@ setup().then(() => {
   console.error("Error running startup script:", error);
 });
 
-//Keep the tenant API limited to the configured signage frontend origins.
-app.use(
-  cors((request, callback) => {
-    if (request.path.replace(/\/+$/, "").startsWith("/mrsmcomplaints/api/")) {
-      const origin = request.get("origin");
-      const allowedOrigins = new Set([
-        "https://sa-mrsm.vercel.app",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        ...(process.env.MRSM_COMPLAINT_FRONTEND_ORIGINS || "")
-          .split(",")
-          .map((item) => item.trim().replace(/\/+$/, ""))
-          .filter(Boolean),
-      ]);
-      const normalizedOrigin = origin?.replace(/\/+$/, "");
-      callback(null, {
-        origin: normalizedOrigin && allowedOrigins.has(normalizedOrigin) ? origin : false,
-        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: [
-          "Authorization",
-          "Content-Type",
-          "Accept",
-          "Idempotency-Key",
-          "X-Idempotency-Key",
-        ],
-      });
-      return;
-    }
-    if (request.path.replace(/\/+$/, "").startsWith("/mosqueinfosite/api/")) {
-      const origin = request.get("origin");
-      const allowedOrigins = new Set((process.env.MOSQUE_FRONTEND_ORIGINS || "")
-        .split(",").map((item) => item.trim().replace(/\/+$/, "")).filter(Boolean));
-      callback(null, {
-        origin: origin && allowedOrigins.has(origin.replace(/\/+$/, "")) ? origin : false,
-        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Authorization", "Content-Type", "Accept"],
-      });
-      return;
-    }
-    if (request.path.replace(/\/+$/, "").startsWith("/infositemrsm/api/")) {
-      const origin = request.get("origin");
-      const allowedOrigins = new Set([
-        "https://infositemrsm.vercel.app",
-        ...(process.env.FRONTEND_ORIGINS || "")
-        .split(",")
-        .map((item) => item.trim().replace(/\/+$/, ""))
-        .filter(Boolean),
-      ]);
-      const normalizedOrigin = origin?.replace(/\/+$/, "");
-      callback(null, {
-        origin: normalizedOrigin && allowedOrigins.has(normalizedOrigin) ? origin : false,
-        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: [
-          "Authorization",
-          "Content-Type",
-          "Accept",
-          "X-Requested-With",
-          "X-Admin-Token",
-          "X-Client-Token",
-          "X-User-Token",
-          "X-Session-Token",
-          "X-API-Key",
-          "X-Access-Token",
-        ],
-        preflightContinue: false,
-      });
-      return;
-    }
-
-    callback(null, createCorsOptions());
-  }),
-);
+app.use(cors(createCorsOptions()));
 
 app.use(limiter); //Apply rate limiter to all requests
 app.use(helmet()); //Apply helmet
@@ -256,10 +185,13 @@ app.use("/api/site-config", createMosqueSiteConfigRouter());
 app.use("/infositemrsm/api", createInfositemrsmRouter());
 app.use("/mosqueinfosite/api", createMosqueTenantRouter({ pool: getPool() }));
 app.use("/mrsmcomplaints/api", createMrsmComplaintsRouter({ pool: getPool() }));
-app.use("/api", socialCors, socialPostsRouter);
+app.use("/api", socialPostsRouter);
 app.use(
   "/uploads/social",
-  socialCors,
+  (_request, response, next) => {
+    response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
   express.static(socialImageDirectory, { maxAge: "1y", immutable: true }),
 );
 app.use("/api", apiRouter);

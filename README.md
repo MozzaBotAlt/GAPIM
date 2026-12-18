@@ -29,7 +29,7 @@ URL to API is as listed below:
 - `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
 
 ### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. General API routes allow cross-origin requests; the InfoSiteMRSM tenant API is restricted to origins listed in `FRONTEND_ORIGINS`. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
+Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The integrated API allows cross-origin requests from any origin without cookie credentials. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
 
 ### QRAG artwork API
 The QRAG artwork API is mounted at `/api/artworks`:
@@ -66,8 +66,7 @@ The multi-tenant mosque API is mounted at `/mosqueinfosite/api`. It uses the
 same access-code, manager, owner lifecycle, heartbeat, and audit contracts as
 InfoSiteMRSM, but stores data in a separate `mosqueinfosite` PostgreSQL schema
 and signs tokens with a separate issuer. Configure `DATABASE_URL`,
-`JWT_SECRET` (at least 32 characters), and `MOSQUE_FRONTEND_ORIGINS` (exact,
-comma-separated mosque frontend origins). Startup creates the schema. Run
+and `JWT_SECRET` (at least 32 characters). Startup creates the schema. Run
 `node mosqueinfosite/provision-owner.mjs` from `backend`, execute its printed
 SQL once, and securely save the one-time owner code. Use the mosque frontend's
 `/control` to provision clients and rotate credentials thereafter.
@@ -83,7 +82,7 @@ The integrated backend stores these settings in `backend/mosqueinfosite/site-con
 - `POST /api/admin/sync-social-posts` — refresh the cached posts; requires `Authorization: Bearer <SOCIAL_SYNC_TOKEN>`.
 - `/uploads/social/*` — serve cached post images.
 
-Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN`, and `SOCIAL_SYNC_TOKEN` in the backend environment. Set `SOCIAL_STORAGE_DIR` to persistent storage in production and `PUBLIC_API_ORIGIN` to this API's public origin so image URLs resolve correctly. `SOCIAL_FRONTEND_ORIGINS` is a comma-separated list of exact frontend origins allowed by the social routes. Keep all tokens server-side.
+Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN`, and `SOCIAL_SYNC_TOKEN` in the backend environment. Set `SOCIAL_STORAGE_DIR` to persistent storage in production and `PUBLIC_API_ORIGIN` to this API's public origin so image URLs resolve correctly. Keep all tokens server-side.
 
 ### LVM frontend
 - `GET` or `HEAD /lvm` (and paths below `/lvm`) — redirect to the deployed LVM frontend.
@@ -95,8 +94,7 @@ The redirect target defaults to `https://lvm-psi.vercel.app/`. Set `LVM_FRONTEND
 The InfoSiteMRSM frontend uses the deployed API base
 `https://gapim.onrender.com/infositemrsm/`. The public value is configured in
 the frontend's `api-config.js`; never put database credentials or JWT secrets
-there. On Render, set `FRONTEND_ORIGINS` to the exact frontend origin
-`https://infositemrsm.vercel.app` (and any local development origin).
+there. The integrated API allows browser requests from any origin.
 
 - `POST /infositemrsm/api/auth-code` - Exchange a client access code for a
   signed bearer token.

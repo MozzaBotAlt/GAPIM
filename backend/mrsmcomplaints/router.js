@@ -21,13 +21,6 @@ import {
   ValidationError,
 } from "./validation.js";
 
-const PUBLIC_ORIGINS = [
-  "https://sk-mrsm.vercel.app",
-  "http://localhost:3000",
-  "http://127.0.0.1:3000",
-  "http://localhost:8080",
-  "http://127.0.0.1:8080",
-];
 const codeCost = 12;
 const publicComplaintSelect = `
   SELECT c.reference, c.institution_slug, c.status, c.payload,
@@ -48,41 +41,6 @@ const publicComplaintSelect = `
          ), '[]'::jsonb) AS events
   FROM mrsm_complaints c
   JOIN mrsm_institutions i ON i.slug = c.institution_slug`;
-
-function normalizeOrigin(origin) {
-  return origin?.trim().replace(/\/+$/, "");
-}
-
-function applyCors(request, response, next, origins) {
-  const origin = normalizeOrigin(request.get("origin"));
-  const allowed = new Set([
-    ...PUBLIC_ORIGINS,
-    ...(origins || process.env.MRSM_COMPLAINT_FRONTEND_ORIGINS || "")
-      .split(",")
-      .map(normalizeOrigin)
-      .filter(Boolean),
-  ]);
-  if (origin && !allowed.has(origin)) {
-    response.status(403).json({ error: "Origin is not allowed." });
-    return;
-  }
-  if (origin) {
-    response.setHeader("Access-Control-Allow-Origin", origin);
-    response.setHeader("Vary", "Origin");
-  }
-  response.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-  response.setHeader(
-    "Access-Control-Allow-Headers",
-    "Authorization, Content-Type, Accept, Idempotency-Key, X-Idempotency-Key",
-  );
-  response.setHeader("Access-Control-Max-Age", "600");
-  response.setHeader("Cache-Control", "no-store");
-  if (request.method === "OPTIONS") {
-    response.status(204).end();
-    return;
-  }
-  next();
-}
 
 function readBearerToken(request) {
   const match = /^Bearer ([^\s]+)$/i.exec(request.get("authorization") || "");
@@ -182,7 +140,6 @@ export function createMrsmComplaintRouter({
   pool = getPool(),
   cloudinary = null,
   auth = defaultAuth,
-  origins = "",
 } = {}) {
   if (!pool) {
     throw new Error("MRSM complaint router requires a Postgres pool.");
@@ -203,7 +160,10 @@ export function createMrsmComplaintRouter({
     message: { error: "Too many reports were submitted from this connection." },
   });
 
-  router.use((request, response, next) => applyCors(request, response, next, origins));
+  router.use((_request, response, next) => {
+    response.setHeader("Cache-Control", "no-store");
+    next();
+  });
   router.use((request, response, next) => {
     if (request.method === "DELETE") {
       response.status(405).json({ error: "Complaint deletion is not supported." });
