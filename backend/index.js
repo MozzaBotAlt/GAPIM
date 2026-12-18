@@ -14,6 +14,7 @@ console.info(` Copyright (C) 2026 GAPI< by MozzaBot - This program is controlled
 
 import express from "express";
 import cors from "cors";
+import cron from "node-cron";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { createRequire } from "node:module";
@@ -30,6 +31,9 @@ import { createMosqueTenantRouter } from "./mosqueinfosite/tenants.js";
 import { createMrsmComplaintsRouter } from "./mrsmcomplaints/index.js";
 import lvmRouter from "./lvm/router.js";
 import { socialImageDirectory, socialPostsRouter } from "./mw/router.js";
+import { startCronJobs } from "./cron.js";
+
+startCronJobs();
 
 //Google
 import { ga4RequestMiddleware, getGaClientId } from "./ga4.js";
