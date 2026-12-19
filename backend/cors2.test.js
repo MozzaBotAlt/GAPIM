@@ -3,5 +3,5 @@ import { test } from "node:test";
 import { createCorsOptions } from "./cors2.js";
 
 test("legacy CORS export uses the centralized policy", () => {
-  assert.equal(createCorsOptions().origin, "*");
+  assert.deepEqual(createCorsOptions("https://example.com").origin, ["https://example.com"]);
 });

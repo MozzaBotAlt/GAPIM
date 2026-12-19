@@ -74,7 +74,7 @@ class MemoryPool {
 
 async function startServer(pool) {
   const app = express();
-  app.use(cors(createCorsOptions()));
+  app.use(cors(createCorsOptions("https://sa-mrsm.vercel.app")));
   app.use(express.json());
   app.use("/mrsmcomplaints/api", createMrsmComplaintRouter({ pool }));
   const server = app.listen(0, "127.0.0.1");
@@ -141,7 +141,7 @@ test("public API exposes institutions across origins and has no delete route", a
     headers: { Origin: "https://sa-mrsm.vercel.app" },
   });
   assert.equal(allowed.status, 200);
-  assert.equal(allowed.headers.get("access-control-allow-origin"), "*");
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://sa-mrsm.vercel.app");
 
   const preflight = await fetch(`${server.base}/admin/overview`, {
     method: "OPTIONS",
@@ -157,7 +157,7 @@ test("public API exposes institutions across origins and has no delete route", a
     headers: { Origin: "https://sa-mrsm.vercel.app", Authorization: "Bearer invalid" },
   });
   assert.equal(unauthorized.status, 401);
-  assert.equal(unauthorized.headers.get("access-control-allow-origin"), "*");
+  assert.equal(unauthorized.headers.get("access-control-allow-origin"), "https://sa-mrsm.vercel.app");
 
   const deletion = await fetch(`${server.base}/complaints/MRSM-TEST-1`, {
     method: "DELETE",

@@ -1,8 +1,9 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { getJsonData, saveJsonData } from "../database.js";
 
 const defaultConfigPath = resolve(dirname(fileURLToPath(import.meta.url)), "site-config.json");
 
@@ -43,30 +44,13 @@ function isAuthorized(request, token) {
     && timingSafeEqual(expectedBytes, suppliedBytes);
 }
 
-async function saveConfig(configPath, config) {
-  await mkdir(dirname(configPath), { recursive: true });
-  const temporaryPath = `${configPath}.${randomUUID()}.tmp`;
-
-  try {
-    await writeFile(temporaryPath, `${JSON.stringify(config, null, 2)}\n`, { flag: "wx" });
-    await rename(temporaryPath, configPath);
-  } catch (error) {
-    try {
-      await unlink(temporaryPath);
-    } catch (cleanupError) {
-      if (cleanupError.code !== "ENOENT") {
-        console.warn("Could not remove temporary mosque settings file:", cleanupError.message);
-      }
-    }
-    throw error;
-  }
-}
-
 export function createMosqueSiteConfigRouter({
   token = process.env.MOSQUE_BACKEND_TOKEN,
   configPath = process.env.MOSQUE_CONFIG_FILE
     ? resolve(process.env.MOSQUE_CONFIG_FILE)
     : defaultConfigPath,
+  readDocument = getJsonData,
+  saveDocument = saveJsonData,
 } = {}) {
   const router = express.Router();
   router.use((request, response, next) => {
@@ -88,7 +72,8 @@ export function createMosqueSiteConfigRouter({
   router.route("/")
     .get(async (_request, response, next) => {
       try {
-        const config = JSON.parse(await readFile(configPath, "utf8"));
+        const document = await readDocument("mosque_site_config");
+        const config = document ? document.data : JSON.parse(await readFile(configPath, "utf8"));
         if (!isSiteConfig(config)) {
           response.status(500).json({ error: "Stored settings do not match the mosque site config" });
           return;
@@ -105,7 +90,7 @@ export function createMosqueSiteConfigRouter({
       }
 
       try {
-        await saveConfig(configPath, request.body);
+        await saveDocument("mosque_site_config", request.body);
         response.json({ saved: true });
       } catch (error) {
         next(error);

@@ -6,13 +6,13 @@ const MAX_IMAGE_BYTES = Number(
 );
 const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-if (!Number.isSafeInteger(MAX_IMAGE_BYTES) || MAX_IMAGE_BYTES < 1) {
-  throw new Error("MRSM_COMPLAINT_MAX_UPLOAD_BYTES must be a positive integer.");
+if (!Number.isSafeInteger(MAX_IMAGE_BYTES) || MAX_IMAGE_BYTES < 1 || MAX_IMAGE_BYTES > 10 * 1024 * 1024) {
+  throw new Error("MRSM_COMPLAINT_MAX_UPLOAD_BYTES must be between 1 and 10485760.");
 }
 
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 24, fieldSize: 64 * 1024, parts: 25 },
   fileFilter: (_request, file, callback) => {
     if (!allowedImageTypes.has(file.mimetype)) {
       callback(new ValidationError("Choose a JPEG, PNG, or WebP image."));

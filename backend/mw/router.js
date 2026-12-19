@@ -1,16 +1,9 @@
 import express from "express";
-import path from "node:path";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { v2 as cloudinary } from "cloudinary";
+import { getJsonData, saveJsonData } from "../database.js";
 
-const storageDir = process.env.SOCIAL_STORAGE_DIR || path.resolve("storage/social");
-const imageDir = path.join(storageDir, "images");
-const manifestPath = path.join(storageDir, "posts.json");
 const publicApiOrigin = (process.env.PUBLIC_API_ORIGIN || "https://gapim.onrender.com").replace(/\/+$/, "");
-const graphVersion = process.env.INSTAGRAM_GRAPH_API_VERSION;
-const instagramUserId = process.env.INSTAGRAM_USER_ID;
-const instagramAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
-const syncToken = process.env.SOCIAL_SYNC_TOKEN;
 
 const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
 <defs><radialGradient id="g" cx="70%" cy="35%" r="75%"><stop stop-color="#234b82"/><stop offset="1" stop-color="#080f1d"/></radialGradient></defs>
@@ -46,29 +39,8 @@ const postLabels = [
     { label: "Behind the build", alt: "MozzaBot studio post" },
     { label: "Community", alt: "MozzaBot community update" }
 ];
-const allowedImageTypes = new Map([
-    ["image/avif", "avif"],
-    ["image/jpeg", "jpg"],
-    ["image/png", "png"],
-    ["image/webp", "webp"]
-]);
+const allowedImageTypes = new Set(["image/avif", "image/jpeg", "image/png", "image/webp"]);
 const maxImageBytes = 10 * 1024 * 1024;
-const router = express.Router();
-
-async function ensureStorage() {
-    await mkdir(imageDir, { recursive: true });
-    const fallbackPath = path.join(imageDir, "fallback.svg");
-    try {
-        await access(fallbackPath);
-    } catch (error) {
-        if (error.code !== "ENOENT") {
-            throw error;
-        }
-        await writeFile(fallbackPath, fallbackSvg, { flag: "wx" });
-    }
-}
-
-await ensureStorage();
 
 function isInstagramPermalink(value) {
     try {
@@ -81,38 +53,32 @@ function isInstagramPermalink(value) {
 }
 
 function publicPost(post) {
-    const imageFile = path.basename(typeof post.imageFile === "string" ? post.imageFile : "fallback.svg");
     return {
         id: String(post.id),
         label: String(post.label),
         alt: String(post.alt),
         permalink: post.permalink,
-        imageUrl: `${publicApiOrigin}/uploads/social/${encodeURIComponent(imageFile)}`
+        imageUrl: post.imageUrl || `${publicApiOrigin}/uploads/social/fallback.svg`
     };
 }
 
-async function readPosts() {
-    try {
-        const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-        if (!Array.isArray(manifest)) {
-            throw new Error("Social-post manifest must contain an array.");
-        }
-        return manifest
-            .filter((post) =>
-                post &&
-                typeof post.id === "string" &&
-                typeof post.label === "string" &&
-                typeof post.alt === "string" &&
-                isInstagramPermalink(post.permalink)
-            )
-            .slice(0, 3)
-            .map(publicPost);
-    } catch (error) {
-        if (error.code === "ENOENT") {
-            return fallbackPosts.map(publicPost);
-        }
-        throw error;
+async function readPosts(readDocument) {
+    const document = await readDocument("social_posts");
+    if (!document) return fallbackPosts.map(publicPost);
+    const manifest = document.data;
+    if (!Array.isArray(manifest)) {
+        throw new Error("Social-post manifest must contain an array.");
     }
+    return manifest
+        .filter((post) =>
+            post &&
+            typeof post.id === "string" &&
+            typeof post.label === "string" &&
+            typeof post.alt === "string" &&
+            isInstagramPermalink(post.permalink)
+        )
+        .slice(0, 3)
+        .map(publicPost);
 }
 
 function isTrustedInstagramMediaUrl(value) {
@@ -127,7 +93,7 @@ function isTrustedInstagramMediaUrl(value) {
     }
 }
 
-async function cacheImage(sourceUrl, mediaId) {
+async function cacheImage(sourceUrl, mediaId, fetchImpl, imageClient) {
     if (!isTrustedInstagramMediaUrl(sourceUrl)) {
         throw new Error("Instagram returned an unsupported image host.");
     }
@@ -136,14 +102,13 @@ async function cacheImage(sourceUrl, mediaId) {
     const timeout = setTimeout(() => controller.abort(), 10000);
     
     try {
-        const response = await fetch(sourceUrl, { redirect: "error", signal: controller.signal });
+        const response = await fetchImpl(sourceUrl, { redirect: "error", signal: controller.signal });
         if (!response.ok) {
             throw new Error(`Instagram image download returned HTTP ${response.status}.`);
         }
 
         const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-        const extension = allowedImageTypes.get(contentType);
-        if (!extension) {
+        if (!allowedImageTypes.has(contentType)) {
             throw new Error("Instagram returned an unsupported image type.");
         }
 
@@ -177,17 +142,44 @@ async function cacheImage(sourceUrl, mediaId) {
         }
 
         const image = Buffer.concat(chunks, imageSize);
-        const fileName = `${createHash("sha256").update(mediaId).digest("hex").slice(0, 24)}.${extension}`;
-        await writeFile(path.join(imageDir, fileName), image);
-        return fileName;
+        const publicId = createHash("sha256").update(mediaId).digest("hex").slice(0, 24);
+        return await new Promise((resolve, reject) => {
+            const stream = imageClient.uploader.upload_stream(
+                { folder: "gapim/social", public_id: publicId, overwrite: true, resource_type: "image", timeout: 10000 },
+                (error, result) => {
+                    if (error) reject(error);
+                    else if (!result?.secure_url) reject(new Error("Image hosting returned no URL."));
+                    else resolve(result.secure_url);
+                }
+            );
+            stream.end(image);
+        });
     } finally {
         clearTimeout(timeout);
     }
 }
 
-async function syncPosts() {
+async function syncPosts(saveDocument, {
+    graphVersion = process.env.INSTAGRAM_GRAPH_API_VERSION,
+    instagramUserId = process.env.INSTAGRAM_USER_ID,
+    instagramAccessToken = process.env.INSTAGRAM_ACCESS_TOKEN,
+    fetchImpl = fetch,
+    imageClient = cloudinary,
+} = {}) {
     if (!/^v\d+\.\d+$/.test(graphVersion || "") || !/^\d+$/.test(instagramUserId || "") || !instagramAccessToken) {
         throw new Error("Instagram Graph API credentials are not configured.");
+    }
+    if (imageClient === cloudinary && !process.env.CLOUDINARY_URL &&
+        !(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET)) {
+        throw new Error("Cloudinary is not configured for social images.");
+    }
+    if (imageClient === cloudinary && !process.env.CLOUDINARY_URL) {
+        cloudinary.config({
+            cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+            api_key: process.env.CLOUDINARY_API_KEY,
+            api_secret: process.env.CLOUDINARY_API_SECRET,
+            secure: true
+        });
     }
 
     const graphUrl = new URL(`https://graph.facebook.com/${graphVersion}/${instagramUserId}/media`);
@@ -200,7 +192,7 @@ async function syncPosts() {
     
     let response, payload;
     try {
-        response = await fetch(graphUrl, { redirect: "error", signal: controller.signal });
+        response = await fetchImpl(graphUrl, { redirect: "error", signal: controller.signal });
         if (!response.ok) {
             throw new Error(`Instagram Graph API returned HTTP ${response.status}.`);
         }
@@ -231,9 +223,9 @@ async function syncPosts() {
             alt: "MozzaBot studio update"
         };
         const imageSource = media.media_type === "VIDEO" ? media.thumbnail_url : media.media_url;
-        let imageFile = "fallback.svg";
+        let imageUrl = `${publicApiOrigin}/uploads/social/fallback.svg`;
         try {
-            imageFile = await cacheImage(imageSource, media.id);
+            imageUrl = await cacheImage(imageSource, media.id, fetchImpl, imageClient);
         } catch (error) {
             console.error(`Could not cache Instagram media ${media.id}: ${error.message}`);
         }
@@ -243,13 +235,11 @@ async function syncPosts() {
             label,
             alt,
             permalink: media.permalink,
-            imageFile
+            imageUrl
         });
     }
 
-    const temporaryManifest = `${manifestPath}.tmp`;
-    await writeFile(temporaryManifest, JSON.stringify(posts, null, 2));
-    await rename(temporaryManifest, manifestPath);
+    await saveDocument("social_posts", posts);
     return posts.map(publicPost);
 }
 
@@ -262,10 +252,18 @@ function tokenMatches(requestToken, expectedToken) {
     return provided.length === expected.length && timingSafeEqual(provided, expected);
 }
 
+export function createSocialPostsRouter({
+    readDocument = getJsonData,
+    saveDocument = saveJsonData,
+    syncToken = process.env.SOCIAL_SYNC_TOKEN,
+    syncOptions,
+} = {}) {
+const router = express.Router();
+let syncInProgress = false;
 router.get("/social-posts", async (req, res, next) => {
     try {
         res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
-        res.json(await readPosts());
+        res.json(await readPosts(readDocument));
     } catch (error) {
         next(error);
     }
@@ -280,15 +278,27 @@ router.post("/admin/sync-social-posts", async (req, res) => {
     if (!tokenMatches(requestToken, syncToken)) {
         return res.status(401).json({ error: "Unauthorized." });
     }
+    if (syncInProgress) {
+        return res.status(409).json({ error: "Social sync is already running." });
+    }
 
+    syncInProgress = true;
     try {
-        const posts = await syncPosts();
+        const posts = await syncPosts(saveDocument, syncOptions);
         return res.json({ synced: posts.length, posts });
     } catch (error) {
         console.error(`Instagram post sync failed: ${error.message}`);
         return res.status(502).json({ error: "Instagram post sync failed." });
+    } finally {
+        syncInProgress = false;
     }
 });
 
-export const socialPostsRouter = router;
-export const socialImageDirectory = imageDir;
+return router;
+}
+
+export const socialPostsRouter = createSocialPostsRouter();
+export function socialFallbackImage(_req, res) {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.type("image/svg+xml").send(fallbackSvg);
+}

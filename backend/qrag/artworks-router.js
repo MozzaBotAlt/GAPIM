@@ -3,8 +3,8 @@ import express from 'express'
 import multer from 'multer'
 
 const MAX_FILE_SIZE = Number(process.env.MAX_UPLOAD_BYTES || 10 * 1024 * 1024)
-if (!Number.isSafeInteger(MAX_FILE_SIZE) || MAX_FILE_SIZE < 1) {
-  throw new Error('MAX_UPLOAD_BYTES must be a positive integer.')
+if (!Number.isSafeInteger(MAX_FILE_SIZE) || MAX_FILE_SIZE < 1 || MAX_FILE_SIZE > 10 * 1024 * 1024) {
+  throw new Error('MAX_UPLOAD_BYTES must be between 1 and 10485760.')
 }
 const MAX_TITLE_LENGTH = 160
 const MAX_DESCRIPTION_LENGTH = 5000
@@ -14,7 +14,7 @@ const studentFields = ['artist', 'student_class', 'student_batch']
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1 },
+  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 24, fieldSize: 64 * 1024, parts: 25 },
   fileFilter: (_request, file, callback) => {
     if (!allowedImageTypes.has(file.mimetype)) {
       callback(new Error('Choose a JPEG, PNG, or WebP image.'))

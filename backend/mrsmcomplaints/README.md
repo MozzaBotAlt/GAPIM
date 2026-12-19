@@ -13,7 +13,7 @@ Cloudinary dependencies for report/resolution evidence.
 - `MRSM_COMPLAINT_MAX_UPLOAD_BYTES`, optional; default 8 MiB
 - `MRSM_COMPLAINT_CLOUDINARY_FOLDER`, optional
 
-The integrated API allows browser requests from any origin, including `https://sa-mrsm.vercel.app`. Authentication is still required for protected endpoints.
+Add the deployed frontend's exact origin to `ALLOWED_ORIGINS`. Authentication is still required for protected endpoints.
 
 GAPIM startup runs both files in `database/migrations`. To bootstrap admin
 access, run:

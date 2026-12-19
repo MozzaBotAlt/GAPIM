@@ -14,7 +14,7 @@ Each grade entry is `{ "grade": "A+", "minMark": 90, "point": 0 }`. Grade order 
 
 - `DATABASE_URL` — PostgreSQL connection string (use the pooled URL on serverless/hosted deployments).
 - `ADMIN_API_KEY` — long random secret, stored only in the backend host. Do not use a `NEXT_PUBLIC_` variable for it.
-- The integrated parent server allows CORS requests from any browser origin.
+- The integrated parent server permits browser origins listed in `ALLOWED_ORIGINS`.
 - `PORT` — provided by Render; defaults to `4100` locally.
 
 The student UI admin tab accepts the API origin and admin key at runtime. It does not retain the key after the page reloads. Point it at the parent backend's API origin. Do not expose the admin secret to students or commit it.

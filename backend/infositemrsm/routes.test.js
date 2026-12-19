@@ -160,7 +160,7 @@ class MemoryPool {
 
 async function startTestServer(pool) {
   const app = express();
-  app.use(cors(createCorsOptions()));
+  app.use(cors(createCorsOptions("https://infositemrsm.vercel.app")));
   app.use(express.json());
   app.use("/infositemrsm/api", createInfositemrsmRouter({ pool }));
   app.use((_request, response) => response.status(404).json({ error: "not_found" }));
@@ -323,7 +323,7 @@ test("tenant API rejects invalid codes, unauthenticated access, and unsupported 
     headers: { Origin: "https://untrusted.example" },
   });
   assert.equal(blockedOriginResponse.status, 401);
-  assert.equal(blockedOriginResponse.headers.get("access-control-allow-origin"), "*");
+  assert.equal(blockedOriginResponse.headers.get("access-control-allow-origin"), null);
 
   const optionsResponse = await fetch(endpoint(server, "admin/clients"), {
     method: "OPTIONS",
@@ -332,7 +332,7 @@ test("tenant API rejects invalid codes, unauthenticated access, and unsupported 
   assert.equal(optionsResponse.status, 204);
   assert.equal(
     optionsResponse.headers.get("access-control-allow-origin"),
-    "*",
+    "https://infositemrsm.vercel.app",
   );
   assert.match(optionsResponse.headers.get("access-control-allow-methods"), /DELETE/);
 

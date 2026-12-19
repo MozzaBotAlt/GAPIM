@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import express from "express";
 import test from "node:test";
 import { createTokenService } from "../infositemrsm/backend/lib/tenant-auth.js";
+import { configureSecurity, handleRequestError } from "../security.js";
 import { createMosqueTenantRouter, createScopedPool, initializeMosqueTenants } from "./tenants.js";
 
 class TestPool {
@@ -64,12 +65,20 @@ test("mosque tenants isolate feeds, roles, product tokens, and revoked sessions"
     { client_key: "b", folder_path: "/clients/b/", access_code: hashB, status: "active", token_version: 1 },
   ]);
   const app = express();
-  app.use(express.json());
-  app.use("/api", createMosqueTenantRouter({ pool }));
+  process.env.ALLOWED_ORIGINS = "https://mosque.example";
+  configureSecurity(app);
+  app.use("/mosqueinfosite/api", createMosqueTenantRouter({ pool }));
+  app.use(handleRequestError);
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const base = `http://127.0.0.1:${server.address().port}/mosqueinfosite/api`;
+  const preflight = await fetch(`${base}/manager/auth-code`, { method: "OPTIONS", headers: {
+    Origin: "https://mosque.example", "Access-Control-Request-Method": "POST",
+    "Access-Control-Request-Headers": "authorization,content-type",
+  } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), "https://mosque.example");
   async function request(path, { method = "GET", token, body } = {}) {
     const response = await fetch(`${base}/${path}`, {
       method,
@@ -85,6 +94,7 @@ test("mosque tenants isolate feeds, roles, product tokens, and revoked sessions"
   assert.ok(displayA && managerA && displayB);
   const config = JSON.parse(readFileSync(new URL("./site-config.json", import.meta.url), "utf8"));
   config.mosqueName = "Tenant A";
+  config.announcements = ["x".repeat(30_000)];
   assert.equal((await request("data", { method: "PUT", token: displayA, body: config })).status, 403);
   assert.equal((await request("data", { method: "PUT", token: managerA, body: { ...config, timeZone: "invalid" } })).status, 400);
   assert.equal((await request("data", { method: "PUT", token: managerA, body: config })).status, 200);

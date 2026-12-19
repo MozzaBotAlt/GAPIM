@@ -13,10 +13,7 @@ console.info(` Copyright (C) 2026 GAPI< by MozzaBot - This program is controlled
 `);
 
 import express from "express";
-import cors from "cors";
-import cron from "node-cron";
-import rateLimit from "express-rate-limit";
-import helmet from "helmet";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
 import getPool, { initializeDatabase, saveIncomingRequest } from "./database.js";
@@ -24,13 +21,13 @@ import { createInfositemrsmRouter } from "./infositemrsm/routes.js";
 import { createQrAGRouter, initializeQrAGDatabase } from "./qrag/index.js";
 import { getQrAGPool } from "./qrag/database.js";
 import { createAdminAuthRouter } from "./qrag/admin-auth.js";
-import { createCorsOptions } from "./cors.js";
+import { configureSecurity, handleRequestError } from "./security.js";
 import { createGradeThresholdRouter } from "./MyPNGCalculator/router.js";
 import { createMosqueSiteConfigRouter } from "./mosqueinfosite/router.js";
 import { createMosqueTenantRouter } from "./mosqueinfosite/tenants.js";
 import { createMrsmComplaintsRouter } from "./mrsmcomplaints/index.js";
 import lvmRouter from "./lvm/router.js";
-import { socialImageDirectory, socialPostsRouter } from "./mw/router.js";
+import { socialPostsRouter, socialFallbackImage } from "./mw/router.js";
 import { startCronJobs } from "./cron.js";
 
 startCronJobs();
@@ -52,27 +49,7 @@ const paywall = require("./paywall/index.js");
 const app = express();
 const PORT = process.env.PORT || 8080;
 const baseurl = process.env.APP_URL;
-const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 1);
-const limiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
-  message: "Too many requests from this IP, please try again after a minute",
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-});
-
-//App settings
-app.set("trust proxy", process.env.NODE_ENV === "production" ? trustProxyHops : false);
-app.disable("x-powered-by"); //Disabling fingerprinting
-
-app.use(cors(createCorsOptions()));
-
-app.use(limiter); //Apply rate limiter to all requests
-app.use(helmet()); //Apply helmet
-app.use("/api/site-config", express.json({ limit: "64kb", strict: true }));
-app.use("/mosqueinfosite/api", express.json({ limit: "64kb", strict: true }));
-app.use(express.json()); //Parse JSON bodies
-app.use(express.urlencoded({ extended: false }));
+configureSecurity(app);
 app.use((req, res, next) => {
   if (req.path.startsWith("/api/qrag/admin/")) return next();
   return ga4RequestMiddleware(req, res, next);
@@ -184,14 +161,7 @@ app.use("/infositemrsm/api", createInfositemrsmRouter());
 app.use("/mosqueinfosite/api", createMosqueTenantRouter({ pool: getPool() }));
 app.use("/mrsmcomplaints/api", createMrsmComplaintsRouter({ pool: getPool() }));
 app.use("/api", socialPostsRouter);
-app.use(
-  "/uploads/social",
-  (_request, response, next) => {
-    response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    next();
-  },
-  express.static(socialImageDirectory, { maxAge: "1y", immutable: true }),
-);
+app.get("/uploads/social/fallback.svg", socialFallbackImage);
 app.use("/api", apiRouter);
 app.use("/lvm", lvmRouter);
 
@@ -230,11 +200,7 @@ app.use((req, res) => {
   res.status(404).json({ error: "not_found" });
 });
 
-app.use((error, req, res, next) => {
-  console.error("Unhandled request error:", error.message);
-  if (res.headersSent) return next(error);
-  res.status(500).json({ error: "internal_server_error" });
-});
+app.use(handleRequestError);
 
 const databaseReady = await initializeDatabase();
 if (!databaseReady) {
@@ -244,7 +210,9 @@ console.info("Database tables are ready.");
 await initializeQrAGDatabase();
 console.info("QRAG database tables are ready.");
 
-app.listen(PORT, '0.0.0.0', async () => {
+const server = createServer({ headersTimeout: 15_000, requestTimeout: 30_000, connectionsCheckingInterval: 1000 }, app);
+server.setTimeout(30_000, (socket) => socket.destroy());
+server.listen(PORT, '0.0.0.0', async () => {
   console.info(`Server is running on ${baseurl || `http://localhost:${PORT}`}`);
   try {
     await fetch(`${baseurl || `http://localhost:${PORT}`}/api/date`);

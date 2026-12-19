@@ -29,7 +29,29 @@ URL to API is as listed below:
 - `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
 
 ### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. The integrated API allows cross-origin requests from any origin without cookie credentials. Set `TRUST_PROXY_HOPS` to the number of trusted reverse proxies in production. Never commit populated secret files.
+Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. Never commit populated secret files.
+
+Set `ALLOWED_ORIGINS` to a comma-separated array of exact browser origins, for example `https://your-mosque-site.example,https://your-other-site.example` (no paths, wildcards, or trailing slashes). Add every deployed frontend and any intended localhost origins; an empty list blocks browser requests carrying an Origin header. Requests without Origin are allowed, so CORS is not authentication. Render is assumed to be exactly one trusted proxy; verify the proxy chain and prevent direct access before using this setting elsewhere.
+
+The server limits requests to 100 per IP per minute and authentication attempts to 10 per IP per 15 minutes. Its default rate-limit stores are in memory and reset on restarts; to persist them, pass a `createStore(name)` factory to `configureSecurity` in `backend/index.js` that creates a separate Redis store with a distinct key prefix for each name. Router-specific limiters also remain in memory. Configure an external WAF and persistent rate-limit stores for high-traffic or targeted attacks; these limits and request timeouts do not guarantee protection from memory exhaustion. JSON is limited to 20 KB generally and 64 KB for mosque settings; URL-encoded bodies are limited to 20 KB. Multipart image uploads have separate limits and at most two can be active per process.
+
+For example, after installing `redis` and `rate-limit-redis`, replace the `configureSecurity(app)` call in `backend/index.js` with:
+
+```js
+const redis = createClient({ url: process.env.REDIS_URL });
+redis.on("error", (error) => console.error("Redis error:", error.message));
+await redis.connect();
+configureSecurity(app, {
+  createStore: (name) => new RedisStore({
+    prefix: `gapim:${name}:`,
+    sendCommand: (...args) => redis.sendCommand(args),
+  }),
+});
+```
+
+Add `import { createClient } from "redis"` and `import { RedisStore } from "rate-limit-redis"` to that file. Redis must be reachable before startup; the default in-memory stores are not persistent.
+
+Optional in-process scheduled Render deploys are enabled only with `RENDER_AUTO_DEPLOY=true`, `RENDER_SERVICE_ID`, and a scoped `RENDER_API_KEY`. At 22:00, 23:00, 00:00, 01:00 and 02:00 Asia/Kuala_Lumpur the app requests a new deployment with the Render build cache cleared. This rebuilds rather than restarting the existing deployment and can cause disruption or consume build minutes. A sleeping or stopped service misses scheduled runs; use an external scheduler if reliable execution is required. Store the API key only in host secrets.
 
 The server initializes its database schemas once before listening. If Render returns a 503 with `x-render-routing: hibernate-wake-error`, the request did not reach Express, so the response cannot include its CORS headers. Check the Render service status and startup logs, including database connectivity and migration errors, then redeploy or restart the service.
 
@@ -64,7 +86,7 @@ The grade list must contain, in order, `A+`, `A`, `A-`, `B+`, `B`, `C+`, `C`, `D
 
 Set `ADMIN_API_KEY` for calculator updates. For QRAG updates, set a separate `ADMIN_API_TOKEN` (at least 32 bytes); do not expose either credential to browser code.
 
-The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. CORS allows requests from any browser origin. CORS is not authentication, so protect sensitive endpoints with their normal credentials.
+The integrated server exposes `GET /health`, which checks PostgreSQL connectivity. CORS is not authentication, so protect sensitive endpoints with their normal credentials.
 
 ### Firebase and GA4
 - `POST /api/activity` — verify a Firebase ID token, record activity in Firestore, optionally send an FCM notification, and track the action in GA4.
@@ -90,14 +112,14 @@ The original single-mosque endpoint remains available for migration:
 - `GET /api/site-config` — read mosque site settings; requires `Authorization: Bearer <MOSQUE_BACKEND_TOKEN>`.
 - `PUT /api/site-config` — replace mosque site settings; requires the same bearer token and a valid site-config JSON body.
 
-The integrated backend stores these settings in `backend/mosqueinfosite/site-config.json` by default. Set `MOSQUE_BACKEND_TOKEN` in the backend host environment, and optionally set `MOSQUE_CONFIG_FILE` to use another config-file path. Do not expose the token in public browser code.
+The integrated backend saves settings in PostgreSQL under `mosque_site_config`. Before the first save, it reads `backend/mosqueinfosite/site-config.json` (or `MOSQUE_CONFIG_FILE`) as a read-only initial value. To retain an existing customized file on an ephemeral deployment, export it before redeploying and PUT it to the new endpoint after deployment; do not overwrite existing database settings inadvertently. Set `MOSQUE_BACKEND_TOKEN` in the backend host environment. Do not expose the token in public browser code.
 
 ### MW social posts
 - `GET /api/social-posts` — return the latest cached Instagram posts (or fallback cards).
 - `POST /api/admin/sync-social-posts` — refresh the cached posts; requires `Authorization: Bearer <SOCIAL_SYNC_TOKEN>`.
 - `/uploads/social/*` — serve cached post images.
 
-Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN`, and `SOCIAL_SYNC_TOKEN` in the backend environment. Set `SOCIAL_STORAGE_DIR` to persistent storage in production and `PUBLIC_API_ORIGIN` to this API's public origin so image URLs resolve correctly. Keep all tokens server-side.
+Configure `INSTAGRAM_GRAPH_API_VERSION`, `INSTAGRAM_USER_ID`, `INSTAGRAM_ACCESS_TOKEN`, `SOCIAL_SYNC_TOKEN`, and Cloudinary credentials in the backend environment. Posts are stored in PostgreSQL and images in Cloudinary; run a sync after migration to replace the old local cache. Set `PUBLIC_API_ORIGIN` to this API's public origin for the fallback image. Keep all tokens server-side.
 
 ### LVM frontend
 - `GET` or `HEAD /lvm` (and paths below `/lvm`) — redirect to the deployed LVM frontend.
@@ -109,7 +131,7 @@ The redirect target defaults to `https://lvm-psi.vercel.app/`. Set `LVM_FRONTEND
 The InfoSiteMRSM frontend uses the deployed API base
 `https://gapim.onrender.com/infositemrsm/`. The public value is configured in
 the frontend's `api-config.js`; never put database credentials or JWT secrets
-there. The integrated API allows browser requests from any origin.
+there. Add the deployed frontend's origin to `ALLOWED_ORIGINS`.
 
 - `POST /infositemrsm/api/auth-code` - Exchange a client access code for a
   signed bearer token.
