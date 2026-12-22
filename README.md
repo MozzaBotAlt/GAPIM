@@ -8,34 +8,17 @@
 
 
 # Introduction
-Use of this is for educational purposes only
-
-## URL to API
-URL to API is as listed below:
-- [Render](https://gapim.onrender.com)
+Use of this is for production purposes only
 
 ## API Endpoints
 
 ### General Endpoints
 - `GET /` - Server status check
 - `GET /ip` - Returns client's IP address
-- `GET /date` - Redirects to `/api/date`
-- `GET /dev` - Redirects to `/api/dev`
 
 ### API Routes (`/api`)
 - `GET /api/date` - Returns current date
 - `GET /api/dev` - Returns all employees
-- `GET /api/dev/:id` - Returns specific employee by ID
-- `POST /api/addemployee` - Add new employee (requires `first_name` and `last_name` in body)
-
-### Hmm
-Send JSON with a non-empty `message` string (maximum 10,000 characters); `userId` and `metadata` are optional. Configure `DATABASE_URL`, or `PGHOST`, `PGDATABASE`, `PGUSER`, and `PGPASSWORD`. Locally, the backend reads `backend/.env` or `backend/process.env`, then fills unset values from the ignored `backend/secret.env`; on hosts, set `SECRETS_FILE` or provide environment variables directly. Never commit populated secret files.
-
-Set `ALLOWED_ORIGINS` to a comma-separated array of exact browser origins, for example `https://your-mosque-site.example,https://your-other-site.example` (no paths, wildcards, or trailing slashes). Add every deployed frontend and any intended localhost origins; an empty list blocks browser requests carrying an Origin header. Requests without Origin are allowed, so CORS is not authentication. Render is assumed to be exactly one trusted proxy; verify the proxy chain and prevent direct access before using this setting elsewhere.
-
-The server limits requests to 100 per IP per minute and authentication attempts to 10 per IP per 15 minutes. Its default rate-limit stores are in memory and reset on restarts; to persist them, pass a `createStore(name)` factory to `configureSecurity` in `backend/index.js` that creates a separate Redis store with a distinct key prefix for each name. Router-specific limiters also remain in memory. Configure an external WAF and persistent rate-limit stores for high-traffic or targeted attacks; these limits and request timeouts do not guarantee protection from memory exhaustion. JSON is limited to 20 KB generally and 64 KB for mosque settings; URL-encoded bodies are limited to 20 KB. Multipart image uploads have separate limits and at most two can be active per process.
-
-For example, after installing `redis` and `rate-limit-redis`, replace the `configureSecurity(app)` call in `backend/index.js` with:
 
 ```js
 const redis = createClient({ url: process.env.REDIS_URL });
