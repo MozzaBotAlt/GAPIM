@@ -18,5 +18,8 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "pg": "^8.23.1"
+  },
+  "overrides": {
+    "raw-body@<4.0.0": "4.0.0"
   }
 }
