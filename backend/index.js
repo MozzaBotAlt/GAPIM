@@ -13,6 +13,7 @@ console.info(` Copyright (C) 2026 GAPI< by MozzaBot - This program is controlled
 `);
 
 import express from "express";
+import helmet from "helmet";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import apiRouter from "./routes/api.js";
@@ -49,6 +50,7 @@ const paywall = require("./paywall/index.js");
 const app = express();
 const PORT = process.env.PORT || 8080;
 const baseurl = process.env.APP_URL;
+app.use(helmet());
 configureSecurity(app);
 app.use((req, res, next) => {
   if (req.path.startsWith("/api/qrag/admin/")) return next();
