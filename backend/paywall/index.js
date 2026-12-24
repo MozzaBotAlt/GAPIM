@@ -20,6 +20,7 @@
  */
 
 const express = require("express");
+const helmet = require("helmet");
 const { PLANS, FREE_RUN_LIMIT } = require("./plans");
 const { checkQuota, consumeRun } = require("./paywall");
 const { createPayment, handleCallback, getPaymentStatus } = require("./payments");
@@ -103,6 +104,7 @@ module.exports = router;
 // --- Standalone mode: `node backend/index.js` ---
 if (require.main === module) {
   const app = express();
+  app.use(helmet());
   app.use(router);
   app.use((err, _req, res, _next) => {
     console.error("[backend] error:", err);
